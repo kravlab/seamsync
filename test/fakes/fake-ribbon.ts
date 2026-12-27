@@ -61,6 +61,31 @@ export function ribbonOf(app: unknown): FakeRibbon {
 	return (host.workspace.leftRibbon ??= new FakeRibbon());
 }
 
+/** A fake of the phone's navigation bar, showing the ribbon entry made its quick action. */
+export interface FakeNavbar {
+	/** The icon the bar drew last. */
+	drawnIcon: string;
+	/** Draws the icon of the ribbon's first record again. */
+	updateRibbonMenuItem(): void;
+}
+
+/**
+ * Gives `app` a navigation bar whose quick action is the first record of
+ * its ribbon. As in Obsidian, the bar keeps the icon it drew last, until it
+ * is told to draw again; it starts with that record's icon, if there is one.
+ */
+export function addMobileNavbar(app: object): FakeNavbar {
+	const icon = (): string => ribbonOf(app).items[0]?.icon ?? "";
+	const mobileNavbar: FakeNavbar = {
+		drawnIcon: icon(),
+		updateRibbonMenuItem(): void {
+			this.drawnIcon = icon();
+		},
+	};
+	Object.assign(app, { mobileNavbar });
+	return mobileNavbar;
+}
+
 /** What `keepRibbonIcon` needs of the plugin adding an icon. */
 interface RibbonOwner {
 	readonly app: unknown;

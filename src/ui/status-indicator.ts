@@ -7,9 +7,10 @@ import type { SyncNotice } from "../engine/notices";
 import type { SettingsCollisionAnswer, SettingsCollisionPrompt } from "../engine/settings-change";
 import type { SyncStatus } from "../engine/status";
 import type { SkippedFile } from "../engine/sync-listing";
-import { updateRibbonMenuEntry } from "../obsidian/ribbon-menu-entry";
+import type { RibbonMenuLook } from "../obsidian/ribbon-menu-entry";
 import { DeletionGuardModal } from "./deletion-guard-modal";
 import { FirstSyncModal } from "./first-sync-modal";
+import { fill } from "./i18n/fill";
 import type { Strings } from "./i18n/strings";
 import { noticeText } from "./notice-text";
 import { OnboardingModal } from "./onboarding-modal";
@@ -65,11 +66,13 @@ export class StatusIndicator implements ActivityUi, ShownSyncSource {
 	 * @param plugin the plugin owning the entry point and its events
 	 * @param strings the UI strings in the user's language
 	 * @param openWindow opens the Sync window, on a click of the entry point
+	 * @param updateRibbonMenu gives the phone's menu entry added with `element` a new look
 	 */
 	constructor(
 		private readonly plugin: Plugin,
 		private readonly strings: Strings,
 		openWindow: () => void,
+		private readonly updateRibbonMenu: (element: HTMLElement, look: RibbonMenuLook) => void,
 	) {
 		// A prompt left open would let a sync of the unloaded plugin delete files later.
 		plugin.register(() => {
@@ -79,6 +82,9 @@ export class StatusIndicator implements ActivityUi, ShownSyncSource {
 		if (Platform.isMobile) {
 			// The phone's menu is built from this name and icon, so neither may stand for a status.
 			this.element = plugin.addRibbonIcon(NEUTRAL_RIBBON_ICON, plugin.manifest.name, openWindow);
+			// Unload keeps the menu's record, so it goes back to how it was added. Registered after
+			// addRibbonIcon: cleanups run newest first, and its own deletes what the record is found by.
+			plugin.register(() => updateRibbonMenu(this.element, { icon: NEUTRAL_RIBBON_ICON, title: plugin.manifest.name }));
 		} else {
 			// A status bar item is a plain div, so it is made a focusable
 			// button that Enter and Space activate, like a click.
@@ -211,11 +217,13 @@ export class StatusIndicator implements ActivityUi, ShownSyncSource {
 	private render(): void {
 		const { status } = this.facts;
 		if (this.dot === undefined || this.label === undefined) {
-			setIcon(this.element, statusIcon(status));
-			setTooltip(this.element, this.text());
-			updateRibbonMenuEntry(this.plugin.app, this.element, {
-				icon: statusIcon(status),
-				title: `${this.plugin.manifest.name}: ${this.text()}`,
+			const icon = statusIcon(status);
+			const text = this.text();
+			setIcon(this.element, icon);
+			setTooltip(this.element, text);
+			this.updateRibbonMenu(this.element, {
+				icon,
+				title: fill(this.strings.ribbonMenuTitle, { name: this.plugin.manifest.name, status: text }),
 			});
 			return;
 		}

@@ -13,6 +13,7 @@ import { ObsidianDeletionGuardStore } from "./obsidian/deletion-guard-store";
 import { ObsidianDeviceStore } from "./obsidian/device-store";
 import { ObsidianLocalVault } from "./obsidian/local-vault";
 import { ObsidianRequestLimitStore } from "./obsidian/request-limit-store";
+import { updateRibbonMenuEntry } from "./obsidian/ribbon-menu-entry";
 import { ObsidianScheduleStore } from "./obsidian/schedule-store";
 import { ObsidianSecretStore } from "./obsidian/secret-store";
 import { DROPBOX_APP_KEY } from "./providers/dropbox/app-key";
@@ -92,7 +93,12 @@ export default class SeamsyncPlugin extends Plugin {
 			`${pluginDir}/configuration-conflicts`,
 			() => crypto.randomUUID(),
 		);
-		const indicator = new StatusIndicator(this, strings, () => openSyncWindow("conflicts"));
+		const indicator = new StatusIndicator(
+			this,
+			strings,
+			() => openSyncWindow("conflicts"),
+			(element, look) => updateRibbonMenuEntry(this.app, element, look),
+		);
 		// Every notice and status goes through the activity log on its way to the indicator.
 		const ui = withActivityLog(indicator, new ObsidianActivityStore(this.app), dropbox.clock);
 		const connection = createConnectionService({

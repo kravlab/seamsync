@@ -18,8 +18,8 @@
  * - where windows show: the document's body, or the element a test gives
  *   (`showInto`).
  *
- * The App itself is in obsidian-app.ts, the ribbon's records in fake-ribbon.ts. The fake grows with the tests that
- * need more of Obsidian; an element option it does not know fails loudly instead of being ignored.
+ * The App is in obsidian-app.ts, the ribbon in fake-ribbon.ts. The fake
+ * grows with the tests; an unknown element option fails loudly.
  */
 
 import type { PluginSettingTab as ObsidianPluginSettingTab } from "obsidian";

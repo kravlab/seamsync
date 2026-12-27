@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The fake of Obsidian's left ribbon, which a phone shows as a menu.
 import { describe, expect, it } from "vitest";
-import { FakeRibbon, ribbonOf } from "./fake-ribbon";
+import { addMobileNavbar, FakeRibbon, ribbonOf } from "./fake-ribbon";
 import { Plugin } from "./obsidian";
 
 describe("Plugin.addRibbonIcon of the fake", () => {
@@ -50,5 +50,19 @@ describe("FakeRibbon", () => {
 		record.hidden = true;
 
 		expect(ribbon.menu()).toEqual([]);
+	});
+});
+
+describe("addMobileNavbar", () => {
+	it("keeps the icon the bar drew last until it is told to draw again", () => {
+		const app = {};
+		ribbonOf(app).add({ id: "p:Item", icon: "dice", title: "Item" });
+		const navbar = addMobileNavbar(app);
+
+		ribbonOf(app).add({ id: "p:Item", icon: "cloud", title: "Item" });
+
+		expect(navbar.drawnIcon).toBe("dice");
+		navbar.updateRibbonMenuItem();
+		expect(navbar.drawnIcon).toBe("cloud");
 	});
 });

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { updateRibbonMenuEntry } from "../../src/obsidian/ribbon-menu-entry";
 import { selectStrings } from "../../src/ui/i18n/strings";
 import { StatusIndicator } from "../../src/ui/status-indicator";
-import { ribbonOf } from "../fakes/fake-ribbon";
+import { addMobileNavbar, ribbonOf } from "../fakes/fake-ribbon";
 import { Platform, Plugin } from "../fakes/obsidian";
 
 describe("updateRibbonMenuEntry", () => {
@@ -41,19 +41,13 @@ describe("updateRibbonMenuEntry", () => {
 
 	it("has the phone's navigation bar draw its quick action again, after the record changed", () => {
 		const element = {} as HTMLElement;
-		const app = {
-			mobileNavbar: {
-				drawn: "",
-				updateRibbonMenuItem(): void {
-					this.drawn = ribbonOf(app).items[0]?.icon ?? "";
-				},
-			},
-		};
+		const app = {};
 		ribbonOf(app).add({ id: "p:Name", icon: "folder-sync", title: "Name", buttonEl: element });
+		const mobileNavbar = addMobileNavbar(app);
 
 		updateRibbonMenuEntry(app, element, { icon: "cloud", title: "Name: Synced" });
 
-		expect(app.mobileNavbar.drawn).toBe("cloud");
+		expect(mobileNavbar.drawnIcon).toBe("cloud");
 	});
 });
 
@@ -72,7 +66,12 @@ describe("the status entry point in an Obsidian without these records", () => {
 			return element;
 		};
 
-		const indicator = new StatusIndicator(plugin as never, selectStrings("en"), () => {});
+		const indicator = new StatusIndicator(
+			plugin as never,
+			selectStrings("en"),
+			() => {},
+			(element, look) => updateRibbonMenuEntry(app, element, look),
+		);
 		indicator.showStatus({ state: "synced" });
 
 		expect(ribbonOf(app).menu()).toEqual([{ title: "Seamsync", icon: "folder-sync" }]);

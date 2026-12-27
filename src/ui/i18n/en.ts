@@ -338,6 +338,8 @@ export const en = {
 	conflictsCount: "{count} in conflict",
 	/** The sync status with one count after it; `{status}` and `{count}` are the two texts. */
 	statusWithCount: "{status} · {count}",
+	/** The phone's ribbon menu entry; `{name}` is the plugin's name, `{status}` the sync status with its counts. */
+	ribbonMenuTitle: "{name}: {status}",
 	/** One skipped file in the status notice, by why it does not sync; `{file}` is a vault path. */
 	skippedIgnored: "{file} matches the ignore list",
 	skippedNameNotRepresentable: "{file} has a name the cloud cannot store",
