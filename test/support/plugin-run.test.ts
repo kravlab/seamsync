@@ -33,7 +33,12 @@ describe("the plugin's manifest in tests", () => {
 	it("puts the plugin's folder under the vault's configuration folder", () => {
 		const app = new FakeApp();
 
-		expect(pluginManifest(app)).toEqual({ id: "seamsync", version: "0.1.0", dir: `${app.vault.configDir}/plugins/seamsync` });
+		expect(pluginManifest(app)).toEqual({
+			id: "seamsync",
+			name: "Seamsync",
+			version: "0.1.0",
+			dir: `${app.vault.configDir}/plugins/seamsync`,
+		});
 	});
 });
 

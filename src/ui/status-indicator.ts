@@ -7,6 +7,7 @@ import type { SyncNotice } from "../engine/notices";
 import type { SettingsCollisionAnswer, SettingsCollisionPrompt } from "../engine/settings-change";
 import type { SyncStatus } from "../engine/status";
 import type { SkippedFile } from "../engine/sync-listing";
+import { updateRibbonMenuEntry } from "../obsidian/ribbon-menu-entry";
 import { DeletionGuardModal } from "./deletion-guard-modal";
 import { FirstSyncModal } from "./first-sync-modal";
 import type { Strings } from "./i18n/strings";
@@ -17,6 +18,9 @@ import { statusIcon, statusTone } from "./status-look";
 import { statusText } from "./status-text";
 import type { ShownSync, ShownSyncSource } from "./sync-window";
 
+/** The ribbon icon's Lucide name at registration: the plugin's own, standing for no status. */
+const NEUTRAL_RIBBON_ICON = "folder-sync";
+
 /**
  * The shell's UI port and the status entry point (spec, "Status, notices,
  * guidance"). It keeps what the engine reported last (status, conflicts,
@@ -26,7 +30,8 @@ import type { ShownSync, ShownSyncSource } from "./sync-window";
  * - desktop: a status bar item with a dot coloured by the state, then the
  *   status with its conflict and skipped counts;
  * - mobile, which has no status bar: a ribbon icon whose icon follows the
- *   state, with the same text as its tooltip.
+ *   state, with the same text as its tooltip. A phone shows the ribbon as
+ *   a menu, where the entry reads the plugin's name, then that text.
  *
  * A click on either opens the Sync window. Each sync notice is shown as an
  * Obsidian notice, the Deletion guard, First sync and settings collision
@@ -72,7 +77,8 @@ export class StatusIndicator implements ActivityUi, ShownSyncSource {
 			for (const prompt of this.prompts) prompt.close();
 		});
 		if (Platform.isMobile) {
-			this.element = plugin.addRibbonIcon(statusIcon(this.facts.status), this.text(), openWindow);
+			// The phone's menu is built from this name and icon, so neither may stand for a status.
+			this.element = plugin.addRibbonIcon(NEUTRAL_RIBBON_ICON, plugin.manifest.name, openWindow);
 		} else {
 			// A status bar item is a plain div, so it is made a focusable
 			// button that Enter and Space activate, like a click.
@@ -199,15 +205,18 @@ export class StatusIndicator implements ActivityUi, ShownSyncSource {
 
 	/**
 	 * Puts the status on the entry point: the dot's colour and the text of
-	 * the status bar item, or the ribbon icon and its tooltip. Whether
-	 * Obsidian mobile shows an icon changed after it was added is checked
-	 * by hand on Android and iOS.
+	 * the status bar item, or the ribbon icon and its tooltip. A phone's
+	 * menu is not drawn from the ribbon icon, so its entry is updated too.
 	 */
 	private render(): void {
 		const { status } = this.facts;
 		if (this.dot === undefined || this.label === undefined) {
 			setIcon(this.element, statusIcon(status));
 			setTooltip(this.element, this.text());
+			updateRibbonMenuEntry(this.plugin.app, this.element, {
+				icon: statusIcon(status),
+				title: `${this.plugin.manifest.name}: ${this.text()}`,
+			});
 			return;
 		}
 		this.dot.className = `seamsync-dot seamsync-dot-${statusTone(status)}`;

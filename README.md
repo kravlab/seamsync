@@ -99,8 +99,8 @@ not written to the vault, to the plugin's `data.json` or to Dropbox.
 | Restore local configuration                                     | Restores this device's version of a configuration file replaced in a conflict. |
 | Reconnect to Dropbox                                            | Offered only when Dropbox asks for a new login.                                |
 
-On desktop the status bar shows the sync state; on mobile a ribbon icon
-does. Selecting it opens the sync window.
+On desktop the status bar shows the sync state; on mobile the Seamsync
+entry of the ribbon menu does. Selecting it opens the sync window.
 
 ### Settings
 

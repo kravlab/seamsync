@@ -18,12 +18,12 @@
  * - where windows show: the document's body, or the element a test gives
  *   (`showInto`).
  *
- * The App itself is in obsidian-app.ts. The fake grows with the tests
- * that need more of Obsidian; an element option it does not know fails
- * loudly instead of being ignored.
+ * The App itself is in obsidian-app.ts, the ribbon's records in fake-ribbon.ts. The fake grows with the tests that
+ * need more of Obsidian; an element option it does not know fails loudly instead of being ignored.
  */
 
 import type { PluginSettingTab as ObsidianPluginSettingTab } from "obsidian";
+import { keepRibbonIcon } from "./fake-ribbon";
 
 /** What Obsidian's `createEl` takes besides the tag (`DomElementInfo`). */
 interface ElementInfo {
@@ -963,10 +963,7 @@ export class Plugin {
 		const element = showingElement().createDiv({ cls: "side-dock-ribbon-action" });
 		setIcon(element, icon);
 		setTooltip(element, title);
-		element.addEventListener("click", (event) => void onClick(event));
-		this.ribbonIcons.push(element);
-		this.register(() => element.remove());
-		return element;
+		return keepRibbonIcon(this, { icon, title, callback: onClick, buttonEl: element });
 	}
 
 	/** Adds a status bar item, removed on unload. */
