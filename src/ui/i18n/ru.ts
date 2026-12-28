@@ -194,6 +194,7 @@ export const ru: Strings = {
 	skippedCount: "пропущено: {count}",
 	conflictsCount: "конфликтов: {count}",
 	statusWithCount: "{status} · {count}",
+	ribbonMenuTitle: "{name}: {status}",
 	skippedIgnored: "{file} подходит под список исключений",
 	skippedNameNotRepresentable: "{file}: облако не может сохранить такое имя",
 	skippedCaseClash: "{file} отличается от имени другого файла только регистром",

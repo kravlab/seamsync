@@ -23,9 +23,9 @@ const strings = selectStrings("en");
  */
 export const PLUGIN_WAIT = { timeout: 5_000 } as const;
 
-/** The manifest Obsidian gives the plugin in `app`'s vault: its id, version and folder. */
-export function pluginManifest(app: { vault: { configDir: string } }): { id: string; version: string; dir: string } {
-	return { id: "seamsync", version: "0.1.0", dir: `${app.vault.configDir}/plugins/seamsync` };
+/** The manifest Obsidian gives the plugin in `app`'s vault: its id, name, version and folder. */
+export function pluginManifest(app: { vault: { configDir: string } }): { id: string; name: string; version: string; dir: string } {
+	return { id: "seamsync", name: "Seamsync", version: "0.1.0", dir: `${app.vault.configDir}/plugins/seamsync` };
 }
 
 /**
