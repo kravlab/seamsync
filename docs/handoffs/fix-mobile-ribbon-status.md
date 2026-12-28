@@ -64,3 +64,11 @@ pair runs read the element's label.
 ## Suggested skills
 
 `code-review`, `obsidian`, `vitest`.
+
+## Review
+
+- Branch: `fix/mobile-ribbon-status`
+- Fixed point: `52a07c0`
+- Reviewed commit: `3eaaee9`
+- Fix decision: fix all confirmed findings (7 confirmed, none rejected)
+- Fix commits: `052a490`
