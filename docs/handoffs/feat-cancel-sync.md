@@ -123,3 +123,11 @@ longer than at the fixed point.
 ## Suggested skills
 
 `code-review`, `obsidian`, `vitest`, `tdd`.
+
+## Review
+
+- Branch: `feat/cancel-sync`
+- Fixed point: `1a0275e`
+- Reviewed commit: `a107119`
+- Fix decision: fix all confirmed findings (10 confirmed, 2 rejected)
+- Fix commits: `a03cc74`
