@@ -132,3 +132,11 @@ and `test/support/plugin-devices.ts` (344).
 ## Suggested skills
 
 `code-review`, `obsidian`, `vitest`, `tdd`.
+
+## Review
+
+- Branch: `feat/fake-dropbox-server`
+- Fixed point: `9809a6c`
+- Reviewed commit: `bbed0ed`
+- Fix decision: fix all confirmed findings (16 confirmed, 0 rejected)
+- Fix commits: `786fccd`
