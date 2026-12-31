@@ -249,10 +249,7 @@ export default class SeamsyncPlugin extends Plugin {
 			{ source: indicator, ...userSync },
 			(base, wanted) => engine.changeSettings(base, wanted),
 			() => openSyncWindow("help"),
-			requestLimit,
-			schedule,
-			waits,
-			deletionGuard,
+			{ requestLimit, schedule, waits, deletionGuard },
 			categories,
 			keyboardBar,
 		);

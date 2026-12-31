@@ -54,6 +54,8 @@ async function scenario(): Promise<Pair & { readonly id: string }> {
 	await writeVaultFile(phone, "folder/new-here.md", "new on phone");
 	const kept = await phone.configurationConflicts.keep(localConfig(phone, "app.json"), bytes(`{ "from": "phone" }`), 0);
 	for (const list of [phone.ui.statuses, phone.ui.notices]) list.length = 0;
+	// The sync that is cut is cut at its reads too.
+	phone.crash.countReads();
 	return { ...pair, id: kept.id };
 }
 

@@ -325,13 +325,13 @@ export function connectTestDevice(remote: FakeRemote, name: string, options: Tes
 	return device;
 }
 
-/** `vault` as the engine sees it, each write a step the device can crash at. */
+/** `vault` as the engine sees it, each write, and each read once counted, a step the device can crash at. */
 function crashingVault(vault: FakeVault, crash: CrashPoints): LocalVault {
 	return {
 		configDir: vault.configDir,
-		list: () => vault.list(),
-		stat: (path) => vault.stat(path),
-		read: (path) => vault.read(path),
+		list: () => crash.read("vault list", () => vault.list()),
+		stat: (path) => crash.read(`vault stat ${path}`, () => vault.stat(path)),
+		read: (path) => crash.read(`vault read ${path}`, () => vault.read(path)),
 		write: (path, data) => crash.step(`vault write ${path}`, () => vault.write(path, data)),
 		replace: (path, expected, data) => crash.step(`vault replace ${path}`, () => vault.replace(path, expected, data)),
 		createFolder: (path) => crash.step(`vault createFolder ${path}`, () => vault.createFolder(path)),
@@ -342,34 +342,34 @@ function crashingVault(vault: FakeVault, crash: CrashPoints): LocalVault {
 	};
 }
 
-/** `store` as the engine sees it, each keep and removal a step the device can crash at. */
+/** `store` as the engine sees it, each keep and removal, and each read once counted, a step the device can crash at. */
 function crashingConfigurationConflicts(store: InMemoryConfigurationConflicts, crash: CrashPoints): ConfigurationConflictStore {
 	return {
 		keep: (path, data, keptAt) => crash.step(`keep configuration ${path}`, () => store.keep(path, data, keptAt)),
-		list: () => store.list(),
-		read: (id) => store.read(id),
+		list: () => crash.read("list kept configurations", () => store.list()),
+		read: (id) => crash.read(`read kept configuration ${id}`, () => store.read(id)),
 		remove: (id) => crash.step(`remove kept configuration ${id}`, () => store.remove(id)),
 	};
 }
 
-/** `store` as the engine sees it, each save a step the device can crash at. */
+/** `store` as the engine sees it, each save, and each load once counted, a step the device can crash at. */
 function crashingDeviceStore(store: InMemoryDeviceStore, crash: CrashPoints): DeviceStore {
 	return {
 		loadConnection: () => store.loadConnection(),
 		saveConnection: (connection) => crash.step("save Connection", () => store.saveConnection(connection)),
-		loadSnapshot: () => store.loadSnapshot(),
+		loadSnapshot: () => crash.read("load snapshot", () => store.loadSnapshot()),
 		saveSnapshotEntry: (path, entry, base) =>
 			crash.step(`save snapshot entry ${path}`, () => store.saveSnapshotEntry(path, entry, base)),
 		removeSnapshotEntry: (path) => crash.step(`remove snapshot entry ${path}`, () => store.removeSnapshotEntry(path)),
 		moveSnapshotEntry: (from, to, entry) => crash.step(`move snapshot entry ${from}`, () => store.moveSnapshotEntry(from, to, entry)),
-		loadBase: (path) => store.loadBase(path),
-		hasSnapshot: () => store.hasSnapshot(),
+		loadBase: (path) => crash.read(`load Base ${path}`, () => store.loadBase(path)),
+		hasSnapshot: () => crash.read("check for a snapshot", () => store.hasSnapshot()),
 		markSnapshotComplete: () => crash.step("mark snapshot complete", () => store.markSnapshotComplete()),
-		loadRemoteFeed: () => store.loadRemoteFeed(),
+		loadRemoteFeed: () => crash.read("load Remote feed", () => store.loadRemoteFeed()),
 		saveRemoteFeed: (feed) => crash.step("save Remote feed", () => store.saveRemoteFeed(feed)),
-		loadKnownSettings: () => store.loadKnownSettings(),
+		loadKnownSettings: () => crash.read("load known settings", () => store.loadKnownSettings()),
 		saveKnownSettings: (settings) => crash.step("save known settings", () => store.saveKnownSettings(settings)),
-		loadSettingsChange: () => store.loadSettingsChange(),
+		loadSettingsChange: () => crash.read("load settings change", () => store.loadSettingsChange()),
 		saveSettingsChange: (change) => crash.step("save settings change", () => store.saveSettingsChange(change)),
 		clear: () => crash.step("clear Device store", () => store.clear()),
 	};

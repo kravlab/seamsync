@@ -214,7 +214,7 @@ export function createSyncEngine(ports: EnginePorts): SyncEngine {
 		/** Pauses sync until the user logs in again, after the login with `refused`: one step, finished once begun. */
 		const pauseFor = async (refused: string | null): Promise<void> => {
 			const reconnect = { deviceStore: store, secretStore, providerId: providers.providerId, ui: syncUi };
-			for (const login of cancel.each([refused])) if (await pauseForReconnect(login, reconnect)) run.followUp ??= "sync";
+			if (await cancel.whole(() => pauseForReconnect(refused, reconnect))) run.followUp ??= "sync";
 		};
 		ownWrites = ownWritesTo(vault);
 		const userRequestsBefore = userRequests;

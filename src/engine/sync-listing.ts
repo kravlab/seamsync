@@ -10,7 +10,7 @@
  * an unmatched one its parent's vault path plus its own name. The rest of the sync then works
  * in vault paths alone, every provider call addresses the Remote entry it
  * means, and each side keeps the case it has. Paths are folded with
- * `toLowerCase`, as Dropbox's `path_lower` is taken to fold ordinary names.
+ * `toLowerCase`, as a case-insensitive provider is taken to fold ordinary names.
  *
  * Left out on both sides, with everything inside them:
  * - hidden paths, any segment of which starts with a dot: the Metadata

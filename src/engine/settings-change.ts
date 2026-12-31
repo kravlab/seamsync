@@ -131,8 +131,9 @@ export type AppliedSettings =
  * written, the change is dropped, unless the user made a newer one
  * meanwhile, which the next sync brings; one that joined this change is
  * now made from the settings written. The settings the sync goes on
- * with are kept as the ones known on this device. A disconnect during the
- * prompt, on which `check` throws, ends it writing nothing.
+ * with are kept as the ones known on this device. A disconnect or cancel
+ * during the prompt or the listing, on which `check` throws, ends it
+ * writing nothing and telling the user nothing.
  */
 export async function applySettingsChange(
 	provider: Provider,
@@ -160,6 +161,7 @@ export async function applySettingsChange(
 		const policy = current.settings.namePolicy;
 		if (result.namePolicy !== policy) {
 			const { entries } = await provider.list();
+			check();
 			const blockers = namePolicyBlockers(
 				entries.map((entry) => entry.path),
 				provider.nameRules,

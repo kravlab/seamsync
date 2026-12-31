@@ -6,7 +6,7 @@ import { parseIgnoreList, parseSizeCeiling, parseTextExtensions, sameSettings, s
 import type { ObsidianConfigurationCategoriesStore } from "../obsidian/configuration-categories-store";
 import { categoryFields } from "./category-fields";
 import { ConfirmModal } from "./confirm-modal";
-import { deviceNumberFields, type DeviceNumberFieldsOptions } from "./device-number-fields";
+import { deviceNumberFields, type DeviceNumberStores } from "./device-number-fields";
 import { fill } from "./i18n/fill";
 import type { Strings } from "./i18n/strings";
 import type { KeyboardBar } from "./keyboard-bar";
@@ -55,6 +55,10 @@ export class SeamsyncSettingTab extends PluginSettingTab {
 	private others: readonly DeviceRecord[] | null | undefined = undefined;
 	/** The Sync now row, which follows the status while it is drawn. */
 	private readonly syncRow: SyncNowRow;
+	/** This device's number settings, as `deviceNumberFields` lists them; each reads its stored value when drawn. */
+	private readonly numberFields: readonly NumberField[];
+	/** This device's configuration categories, as `categoryFields` lists them; each reads its stored value when drawn. */
+	private readonly categoryFields: readonly ToggleField[];
 
 	/**
 	 * @param app the Obsidian app
@@ -65,10 +69,7 @@ export class SeamsyncSettingTab extends PluginSettingTab {
 	 * @param sync the status the Sync now row follows, and what starts and cancels a sync of this device
 	 * @param changeSettings brings the shared Remote settings to the wanted ones, edited from the base ones, settling once its sync is done
 	 * @param openHelp opens the help
-	 * @param requestLimit keeps this device's Per-request limit
-	 * @param schedule keeps this device's post-edit pause and polling interval
-	 * @param waits keeps this device's Cancel wait and Request timeout
-	 * @param deletionGuard keeps this device's Deletion guard thresholds
+	 * @param stores keep this device's number settings
 	 * @param categories keeps this device's configuration categories
 	 */
 	constructor(
@@ -80,15 +81,14 @@ export class SeamsyncSettingTab extends PluginSettingTab {
 		private readonly sync: SyncNowActions,
 		private readonly changeSettings: (base: RemoteSettings, wanted: RemoteSettings) => Promise<void>,
 		private readonly openHelp: () => void,
-		private readonly requestLimit: DeviceNumberFieldsOptions["requestLimit"],
-		private readonly schedule: DeviceNumberFieldsOptions["schedule"],
-		private readonly waits: DeviceNumberFieldsOptions["waits"],
-		private readonly deletionGuard: DeviceNumberFieldsOptions["deletionGuard"],
-		private readonly categories: ObsidianConfigurationCategoriesStore,
+		stores: DeviceNumberStores,
+		categories: ObsidianConfigurationCategoriesStore,
 		private readonly keyboardBar: KeyboardBar,
 	) {
 		super(app, plugin);
 		this.syncRow = syncNowRow(strings, sync);
+		this.numberFields = deviceNumberFields({ strings, ...stores });
+		this.categoryFields = categoryFields(strings, categories, sync.syncNow);
 	}
 
 	/**
@@ -145,7 +145,7 @@ export class SeamsyncSettingTab extends PluginSettingTab {
 			// A declarative action row runs when clicked, so it is named by what it does.
 			...this.rows().map((row) => ("render" in row ? custom(row) : { name: row.button, desc: row.description, action: row.action })),
 			...this.deviceNameFields().map(custom),
-			...this.numberFields().map((field) => ({
+			...this.numberFields.map((field) => ({
 				name: field.name,
 				desc: field.description,
 				render: this.holdingKeyboardBar((setting) => drawNumberField(setting, field)),
@@ -153,7 +153,7 @@ export class SeamsyncSettingTab extends PluginSettingTab {
 			{
 				type: "group",
 				heading: this.strings.settingsConfigurationHeading,
-				items: this.categoryFields().map((field) => ({
+				items: this.categoryFields.map((field) => ({
 					name: field.name,
 					desc: field.description,
 					render: this.holdingKeyboardBar((setting) => drawToggleField(setting, field)),
@@ -227,9 +227,9 @@ export class SeamsyncSettingTab extends PluginSettingTab {
 					.addButton((button) => button.setButtonText(row.button).onClick(row.action));
 		}
 		for (const field of this.deviceNameFields()) drawCustomField(new Setting(this.containerEl), field);
-		for (const field of this.numberFields()) drawNumberField(new Setting(this.containerEl), field);
+		for (const field of this.numberFields) drawNumberField(new Setting(this.containerEl), field);
 		new Setting(this.containerEl).setName(this.strings.settingsConfigurationHeading).setHeading();
-		for (const field of this.categoryFields()) drawToggleField(new Setting(this.containerEl), field);
+		for (const field of this.categoryFields) drawToggleField(new Setting(this.containerEl), field);
 		if (this.device === null) return;
 		new Setting(this.containerEl).setName(this.strings.settingsSharedHeading).setHeading();
 		for (const field of this.sharedFields()) drawCustomField(new Setting(this.containerEl), field);
@@ -417,17 +417,6 @@ export class SeamsyncSettingTab extends PluginSettingTab {
 				console.error("seamsync: forgetting a device failed", error);
 				new Notice(strings.noticeForgetFailed);
 			});
-	}
-
-	/** This device's configuration categories, as `categoryFields` lists them. */
-	private categoryFields(): ToggleField[] {
-		return categoryFields(this.strings, this.categories, this.sync.syncNow);
-	}
-
-	/** This device's number settings, as `deviceNumberFields` lists them. */
-	private numberFields(): NumberField[] {
-		const { strings, schedule, waits, requestLimit, deletionGuard } = this;
-		return deviceNumberFields({ strings, schedule, waits, requestLimit, deletionGuard });
 	}
 
 	/** The rows for the Connection as read last: Connect, or Disconnect and Sync now; then Help. */

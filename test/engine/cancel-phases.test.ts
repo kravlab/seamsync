@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { createSyncEngine } from "../../src/engine/engine";
+import { DEFAULT_REMOTE_SETTINGS } from "../../src/engine/remote-metadata";
 import { connectTestDevice, type TestDevice } from "../fakes/test-device";
 import { bytes } from "../support/bytes";
 import { mirrorContents, states, syncedPairWith, vaultContents, type Pair } from "../support/cancel";
-import { syncNow } from "../support/sync";
+import { putRemoteFile, syncNow } from "../support/sync";
 
 /** A phase of a sync that moves no file, with the step in it the cancel comes at. */
 interface Phase {
@@ -103,5 +104,24 @@ describe("a cancel in a phase that moves no file", () => {
 		expect(device.ui.lastStatus).toEqual({ state: "synced" });
 		expect(await vaultContents(device)).toEqual(mirrorContents(pair.remote));
 		expect(await vaultContents(pair.laptop)).toEqual(mirrorContents(pair.remote));
+	});
+});
+
+describe("a cancel while a change of the name policy is checked", () => {
+	it("says nothing of a refusal until the sync the user starts next", async () => {
+		const { remote, laptop } = await syncedPairWith(["note.md"], { nameRules: { forbiddenCharacters: ["\\"] } });
+		putRemoteFile(remote, "a＼b.md", "literal");
+		const engine = createSyncEngine(laptop.ports);
+		// The first listing of a sync with a change of the name policy is the one the policy is checked against.
+		laptop.crash.atStep("list", "before", () => Promise.resolve(engine.cancel()));
+
+		await engine.changeSettings(DEFAULT_REMOTE_SETTINGS, { ...DEFAULT_REMOTE_SETTINGS, namePolicy: "encodeReversibly" });
+
+		expect(laptop.ui.notices).toEqual([]);
+		expect(states(laptop)).toEqual(["syncing", "cancelling", "syncCancelled"]);
+
+		await engine.sync();
+
+		expect(laptop.ui.notices).toEqual([{ kind: "namePolicyRefused", paths: ["a＼b.md"] }]);
 	});
 });

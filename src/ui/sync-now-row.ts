@@ -37,10 +37,12 @@ export function syncNowRow(strings: Strings, { source, syncNow, cancel }: SyncNo
 		name: strings.syncNow,
 		description: strings.settingsSyncNow,
 		render: (row) => {
+			/** Ends this row's following of the status; does nothing until the button is drawn. */
 			let unfollow = (): void => undefined;
 			row.addButton((button) => {
 				button.setButtonText(strings.syncNow).onClick(syncNow);
 				const show = syncButtons(button.buttonEl, strings.cancelSync, cancel);
+				/** Shows the status of `source` as it is now. */
 				const update = (): void => show(source.shown().status);
 				const unsubscribe = source.onChange(update);
 				unfollow = () => {

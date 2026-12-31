@@ -1,18 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { routeError, status } from "../fakes/fake-dropbox";
 import { patterned } from "../support/bytes";
-import { openDropboxRemote, type DropboxRemote } from "../support/dropbox-remote";
+import { LIMIT, listed, openDropboxRemote, type DropboxRemote } from "../support/dropbox-remote";
 import { expectFailure } from "../support/provider-failure";
-
-/** The Per-request limit these tests open the Remote with, in bytes. */
-const LIMIT = 1000;
-
-/** A Remote that has listed once, so it holds an access token and the next request is the one a test is about. */
-async function listed(): Promise<DropboxRemote> {
-	const remote = await openDropboxRemote({ requestLimitBytes: LIMIT });
-	await remote.provider.list();
-	return remote;
-}
 
 describe("Dropbox provider of an abandoned sync", () => {
 	it("sends no request and does not retry", async () => {

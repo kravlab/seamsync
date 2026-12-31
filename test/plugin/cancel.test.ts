@@ -7,7 +7,7 @@
 import "fake-indexeddb/auto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { selectStrings } from "../../src/ui/i18n/strings";
-import { lastSyncWindow, remoteText, useDevices, type PluginDevice } from "../support/plugin-devices";
+import { lastSyncWindow, remoteText, tabLines, useDevices, type PluginDevice } from "../support/plugin-devices";
 import { holdUpload } from "../support/plugin-held-upload";
 import { PLUGIN_WAIT, buttonIn, fieldIn, typeInto } from "../support/plugin-run";
 import { DEVICE_TEST_TIMEOUT_MS } from "../support/timeouts";
@@ -114,6 +114,11 @@ describe("cancelling a sync", { timeout: DEVICE_TEST_TIMEOUT_MS }, () => {
 		expect(document.activeElement).toBe(name);
 		upload.lose();
 		expect(remoteText(account, "Laptop vault", "a.md")).toBeNull();
+		laptop.runCommand("show-activity");
+		expect(tabLines(laptop).slice(0, 2)).toEqual([
+			expect.stringContaining(strings.statusSyncCancelled),
+			expect.stringContaining(strings.statusCancelling),
+		]);
 
 		buttonIn(lastSyncWindow(laptop), strings.syncNow).click();
 

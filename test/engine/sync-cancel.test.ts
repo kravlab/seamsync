@@ -129,3 +129,37 @@ describe("the items of a sync that can be cancelled", () => {
 		expect(done).toEqual(["a.md"]);
 	});
 });
+
+describe("a step of a sync that is finished once begun", () => {
+	it("does not begin after the cancel", async () => {
+		const cancel = newCancel();
+		let begun = false;
+		cancel.request();
+
+		await expect(cancel.whole(() => Promise.resolve((begun = true)))).rejects.toBeInstanceOf(SyncCancelled);
+		expect(begun).toBe(false);
+	});
+
+	it("has its calls pass after a cancel that comes midway", async () => {
+		const cancel = newCancel();
+
+		const answer = cancel.whole(async () => {
+			await cancel.call(() => Promise.resolve(cancel.request()));
+			return cancel.call(() => Promise.resolve("done"));
+		});
+
+		expect(await answer).toBe("done");
+	});
+
+	it.each([
+		["is done", () => Promise.resolve()],
+		["failed", () => Promise.reject(new Error("a bug"))],
+	])("lets no call pass after the cancel once it %s", async (_how, work) => {
+		const cancel = newCancel();
+		await Promise.allSettled([cancel.whole(work)]);
+
+		cancel.request();
+
+		await expect(cancel.call(() => Promise.resolve("next"))).rejects.toBeInstanceOf(SyncCancelled);
+	});
+});

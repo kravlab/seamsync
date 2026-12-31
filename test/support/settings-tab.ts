@@ -53,10 +53,12 @@ export function builtTab(
 		sync,
 		changeSettings,
 		openHelp,
-		new ObsidianRequestLimitStore(app as never),
-		new ObsidianScheduleStore(app as never),
-		new ObsidianWaitsStore(app as never),
-		new ObsidianDeletionGuardStore(app as never),
+		{
+			requestLimit: new ObsidianRequestLimitStore(app as never),
+			schedule: new ObsidianScheduleStore(app as never),
+			waits: new ObsidianWaitsStore(app as never),
+			deletionGuard: new ObsidianDeletionGuardStore(app as never),
+		},
 		new ObsidianConfigurationCategoriesStore(app as never),
 		keyboardBar,
 	);
@@ -91,4 +93,9 @@ export function type(name: string, value: string): void {
 	if (field === null) throw new Error(`no field in ${name}`);
 	field.value = value;
 	field.dispatchEvent(new Event(field instanceof HTMLSelectElement ? "change" : "input"));
+}
+
+/** Lets what a shown tab started asynchronously (the read `display` ends with) finish, so nothing leaks into the next test. */
+export function settle(): Promise<void> {
+	return new Promise((resolve) => window.setTimeout(resolve, 0));
 }

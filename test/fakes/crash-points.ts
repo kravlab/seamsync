@@ -19,13 +19,29 @@ interface StepHook {
 /**
  * The steps of one device at which a test can make it crash: its
  * provider's operations, and the engine's vault writes and Device store
- * saves. They count together, so "the `n`th step" crosses all three.
+ * saves. They count together, so "the `n`th step" crosses all three. After
+ * `countReads` the engine's reads of the vault, the Device store and the
+ * kept configuration versions are steps too, all but the load of the
+ * Connection: the engine loads it before it shows Syncing…, where a cancel
+ * does nothing by design.
  */
 export class CrashPoints {
 	/** Steps taken so far. */
 	private count = 0;
 	private crash: { readonly at: number; readonly when: "before" | "after" } | undefined;
 	private stepHook: StepHook | undefined;
+	/** Whether `read` takes a step. */
+	private countsReads = false;
+
+	/** Makes every read from now a step, for a test that cuts a sync at its reads too. */
+	countReads(): void {
+		this.countsReads = true;
+	}
+
+	/** Runs `effect`, one read named `name`: a step only after `countReads`, so that other tests count none. */
+	read<T>(name: string, effect: () => Promise<T>): Promise<T> {
+		return this.countsReads ? this.step(name, effect) : effect();
+	}
 
 	/** Makes the `n`th step from now throw SimulatedCrash without taking effect. */
 	crashBefore(n: number): void {

@@ -10,10 +10,8 @@ import type { ObsidianWaitsStore } from "../obsidian/waits-store";
 import type { Strings } from "./i18n/strings";
 import type { NumberField } from "./settings-fields";
 
-/** What the number settings are shown with and kept in. */
-export interface DeviceNumberFieldsOptions {
-	/** The UI strings in the user's language. */
-	readonly strings: Strings;
+/** Where this device's number settings are kept. */
+export interface DeviceNumberStores {
 	/** Keeps this device's post-edit pause and polling interval. */
 	readonly schedule: ObsidianScheduleStore;
 	/** Keeps this device's Cancel wait and Request timeout. */
@@ -22,6 +20,21 @@ export interface DeviceNumberFieldsOptions {
 	readonly requestLimit: ObsidianRequestLimitStore;
 	/** Keeps this device's Deletion guard thresholds. */
 	readonly deletionGuard: ObsidianDeletionGuardStore;
+}
+
+/** What the number settings are shown with and kept in. */
+export interface DeviceNumberFieldsOptions extends DeviceNumberStores {
+	/** The UI strings in the user's language. */
+	readonly strings: Strings;
+}
+
+/** The `save` of a NumberField: hands the typed value to `keep` when `parse` takes it; returns whether it did. */
+function saveParsed<T>(parse: (typed: string) => T | null, keep: (value: T) => void): NumberField["save"] {
+	return (typed) => {
+		const value = parse(typed);
+		if (value !== null) keep(value);
+		return value !== null;
+	};
 }
 
 /**
@@ -37,77 +50,49 @@ export function deviceNumberFields(options: DeviceNumberFieldsOptions): NumberFi
 			description: strings.settingsEditPauseDescription,
 			invalid: strings.settingsEditPauseInvalid,
 			current: () => schedule.load().editPause.seconds,
-			save: (typed) => {
-				const editPause = parseEditPause(typed);
-				if (editPause !== null) schedule.save({ ...schedule.load(), editPause });
-				return editPause !== null;
-			},
+			save: saveParsed(parseEditPause, (editPause) => schedule.save({ ...schedule.load(), editPause })),
 		},
 		{
 			name: strings.settingsPollInterval,
 			description: strings.settingsPollIntervalDescription,
 			invalid: strings.settingsPollIntervalInvalid,
 			current: () => schedule.load().pollInterval.seconds,
-			save: (typed) => {
-				const pollInterval = parsePollInterval(typed);
-				if (pollInterval !== null) schedule.save({ ...schedule.load(), pollInterval });
-				return pollInterval !== null;
-			},
+			save: saveParsed(parsePollInterval, (pollInterval) => schedule.save({ ...schedule.load(), pollInterval })),
 		},
 		{
 			name: strings.settingsCancelWait,
 			description: strings.settingsCancelWaitDescription,
 			invalid: strings.settingsCancelWaitInvalid,
 			current: () => waits.load().cancelWait.seconds,
-			save: (typed) => {
-				const cancelWait = parseCancelWait(typed);
-				if (cancelWait !== null) waits.save({ ...waits.load(), cancelWait });
-				return cancelWait !== null;
-			},
+			save: saveParsed(parseCancelWait, (cancelWait) => waits.save({ ...waits.load(), cancelWait })),
 		},
 		{
 			name: strings.settingsRequestTimeout,
 			description: strings.settingsRequestTimeoutDescription,
 			invalid: strings.settingsRequestTimeoutInvalid,
 			current: () => waits.load().requestTimeout.minutes,
-			save: (typed) => {
-				const requestTimeout = parseRequestTimeout(typed);
-				if (requestTimeout !== null) waits.save({ ...waits.load(), requestTimeout });
-				return requestTimeout !== null;
-			},
+			save: saveParsed(parseRequestTimeout, (requestTimeout) => waits.save({ ...waits.load(), requestTimeout })),
 		},
 		{
 			name: strings.settingsRequestLimit,
 			description: strings.settingsRequestLimitDescription,
 			invalid: strings.settingsRequestLimitInvalid,
 			current: () => requestLimit.load().mebibytes,
-			save: (typed) => {
-				const limit = parseRequestLimit(typed);
-				if (limit !== null) requestLimit.save(limit);
-				return limit !== null;
-			},
+			save: saveParsed(parseRequestLimit, (limit) => requestLimit.save(limit)),
 		},
 		{
 			name: strings.settingsGuardFiles,
 			description: strings.settingsGuardFilesDescription,
 			invalid: strings.settingsGuardFilesInvalid,
 			current: () => deletionGuard.load().maxFiles,
-			save: (typed) => {
-				const maxFiles = parseMaxDeletedFiles(typed);
-				if (maxFiles !== null) deletionGuard.save({ ...deletionGuard.load(), maxFiles });
-				return maxFiles !== null;
-			},
+			save: saveParsed(parseMaxDeletedFiles, (maxFiles) => deletionGuard.save({ ...deletionGuard.load(), maxFiles })),
 		},
 		{
 			name: strings.settingsGuardPercent,
 			description: strings.settingsGuardPercentDescription,
 			invalid: strings.settingsGuardPercentInvalid,
 			current: () => deletionGuard.load().maxPercent,
-			save: (typed) => {
-				const maxPercent = parseMaxDeletedPercent(typed);
-				if (maxPercent !== null) deletionGuard.save({ ...deletionGuard.load(), maxPercent });
-				return maxPercent !== null;
-			},
+			save: saveParsed(parseMaxDeletedPercent, (maxPercent) => deletionGuard.save({ ...deletionGuard.load(), maxPercent })),
 		},
 	];
 }

@@ -5,16 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { selectStrings } from "../../src/ui/i18n/strings";
 import { Setting, openSettingTab, playApiVersion } from "../fakes/obsidian";
 import { FakeShownSync } from "../support/plugin-shown-sync";
-import { builtTab, row } from "../support/settings-tab";
+import { builtTab, row, settle } from "../support/settings-tab";
 
 const strings = selectStrings("en");
 
 afterEach(() => document.body.replaceChildren());
-
-/** Lets what a shown tab started asynchronously (the read `display` ends with) finish. */
-function settle(): Promise<void> {
-	return new Promise((resolve) => window.setTimeout(resolve, 0));
-}
 
 /** The settings tab of a connected device, read and shown, over a source the test moves. */
 async function shownTab() {

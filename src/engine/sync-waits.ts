@@ -1,7 +1,7 @@
 /**
  * The two waits of a sync (spec, "Settings"): how long a cancelled sync may
  * take to finish the file under way (the Cancel wait), and how long one
- * request to Dropbox may stay without an answer (the Request timeout). Both
+ * request to a provider may stay without an answer (the Request timeout). Both
  * are per-device settings, the first in whole seconds, the second in whole
  * minutes.
  */
@@ -41,7 +41,7 @@ export interface RequestTimeout {
 export interface SyncWaits {
 	/** How long a cancelled sync may take to finish the file under way: 1 to 600 s. */
 	readonly cancelWait: SecondsSetting;
-	/** How long one request to Dropbox may stay without an answer: 1 to 60 min. */
+	/** How long one request to a provider may stay without an answer: 1 to 60 min. */
 	readonly requestTimeout: RequestTimeout;
 }
 

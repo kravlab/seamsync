@@ -1183,8 +1183,8 @@ async function listRemote(
  * Applies a change-feed batch, in order, to the Remote's previous listing,
  * matching paths without case on a case-insensitive service. A deleted
  * entry and a file both end what was at their path, folder contents
- * included, as Dropbox says of a file replacing a folder: "remove all its
- * children".
+ * included, as a file replacing a folder removes all of the folder's
+ * children.
  */
 function applyChanges(previous: readonly RemoteEntry[], changes: readonly Change[], caseInsensitive: boolean): RemoteEntry[] {
 	const keyOf = (path: string): string => pathKey(path, caseInsensitive);

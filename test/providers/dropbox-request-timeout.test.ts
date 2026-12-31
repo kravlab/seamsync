@@ -7,7 +7,15 @@ import { FakeDropbox } from "../fakes/fake-dropbox";
 import { ManualClock } from "../fakes/manual-clock";
 import { ManualScheduler } from "../fakes/manual-scheduler";
 import { bytes, patterned } from "../support/bytes";
-import { holdingHttp, openDropboxRemote, testDropboxOptions, WatchedScheduler, type DropboxRemote } from "../support/dropbox-remote";
+import {
+	holdingHttp,
+	LIMIT,
+	listed,
+	openDropboxRemote,
+	testDropboxOptions,
+	WatchedScheduler,
+	type DropboxRemote,
+} from "../support/dropbox-remote";
 import { expectFailure } from "../support/provider-failure";
 
 /** One minute in ms. */
@@ -121,16 +129,6 @@ describe("Request timeout", () => {
 
 /** The Request timeout a new device has, in ms. */
 const DEFAULT_MS = DEFAULT_SYNC_WAITS.requestTimeout.ms;
-
-/** The Per-request limit the upload-session tests open the Remote with, in bytes. */
-const LIMIT = 1000;
-
-/** A Remote that has listed once, so it holds an access token and the next request is the one a test is about. */
-async function listed(): Promise<DropboxRemote> {
-	const remote = await openDropboxRemote({ requestLimitBytes: LIMIT });
-	await remote.provider.list();
-	return remote;
-}
 
 /**
  * Asserts that `operation`, which waits for the request `held` left

@@ -7,7 +7,7 @@ import { selectStrings } from "../../src/ui/i18n/strings";
 import type { SeamsyncSettingTab } from "../../src/ui/settings-tab";
 import { Notice, openSettingTab, playApiVersion } from "../fakes/obsidian";
 import { recordedKeyboardBar, switchedTo, type RecordedSwitch } from "../fakes/recorded-keyboard-bar";
-import { builtTab, connectedTab, row, type } from "../support/settings-tab";
+import { builtTab, connectedTab, row, settle, type } from "../support/settings-tab";
 
 const strings = selectStrings("en");
 
@@ -221,11 +221,6 @@ function tabWithRecordingBar(overrides: Partial<ConnectionService> = {}): {
 	const tab = builtTab(overrides, undefined, undefined, bar);
 	built = tab;
 	return { tab, switches };
-}
-
-/** Lets what a shown tab started asynchronously (the read `display` ends with) finish, so nothing leaks into the next test. */
-function settle(): Promise<void> {
-	return new Promise((resolve) => window.setTimeout(resolve, 0));
 }
 
 describe.each(["1.12.7", "1.13.0"])("the settings tab's keyboard bar on Obsidian %s", (version) => {

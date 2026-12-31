@@ -168,7 +168,7 @@ export interface DeviceStore {
 }
 
 /**
- * The Secret store id of a provider's login secret, e.g. `seamsync-dropbox`:
+ * The Secret store id of a provider's login secret, `seamsync-<providerId>`:
  * the connect step stores the secret there and syncing reads it back.
  */
 export function providerSecretId(providerId: string): string {

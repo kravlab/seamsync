@@ -166,3 +166,13 @@ export async function openDropboxRemote(options: DropboxRemoteOptions = {}): Pro
 	);
 	return { dropbox, account, provider, waits, clock, scheduler, http, abandon: () => sync.abort() };
 }
+
+/** The Per-request limit `listed` opens the Remote with, in bytes. */
+export const LIMIT = 1000;
+
+/** A Remote that has listed once, so it holds an access token and the next request is the one a test is about. */
+export async function listed(): Promise<DropboxRemote> {
+	const remote = await openDropboxRemote({ requestLimitBytes: LIMIT });
+	await remote.provider.list();
+	return remote;
+}

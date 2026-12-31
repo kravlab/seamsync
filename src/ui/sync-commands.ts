@@ -39,6 +39,7 @@ export function addSyncCommands(plugin: Plugin, strings: Strings, source: ShownS
 			},
 		});
 	};
+	/** Whether no sync runs for `status`, so one can be started. */
 	const idle = (status: SyncStatus): boolean => syncControls(status).syncNow;
 	plugin.addCommand({ id: "open-sync-window", name: strings.openSyncWindow, callback: () => openSyncWindow("conflicts") });
 	plugin.addCommand({ id: "show-conflicts", name: strings.showConflicts, callback: () => openSyncWindow("conflicts") });

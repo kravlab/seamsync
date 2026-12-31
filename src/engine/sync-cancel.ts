@@ -46,8 +46,9 @@ export interface SyncCancel extends SyncSteps {
 	/**
 	 * Runs `work`, one asynchronous call of the sync into a port. Once the
 	 * sync is cancelled it is refused with `SyncCancelled`, unless an item
-	 * of `each` is under way; once abandoned it always is, and a call that
-	 * settles only then rejects with `SyncCancelled`, whatever it brings.
+	 * of `each` or the step of `whole` is under way; once abandoned it
+	 * always is, and a call that settles only then rejects with
+	 * `SyncCancelled`, whatever it brings.
 	 */
 	readonly call: <T>(work: () => Promise<T>) => Promise<T>;
 	/**
@@ -56,6 +57,12 @@ export interface SyncCancel extends SyncSteps {
 	 * `SyncCancelled` at once, without waiting for the prompt to close.
 	 */
 	readonly ask: <T>(prompt: (closed: AbortSignal) => Promise<T>) => Promise<T>;
+	/**
+	 * Runs `work`, one step of several calls that is finished once begun, as
+	 * an item of `each` is: refused with `SyncCancelled` once the sync is
+	 * cancelled, but a cancel that comes midway lets its calls pass.
+	 */
+	readonly whole: <T>(work: () => Promise<T>) => Promise<T>;
 	/**
 	 * Settles as `work`, the whole sync, does, or at once when the sync is
 	 * abandoned; one stopped by its cancel or by Disconnect, with
@@ -76,7 +83,7 @@ export function createSyncCancel(reportError: (error: unknown) => void): SyncCan
 	const requested = cancellation.signal;
 	const abandonment = new AbortController();
 	const abandoned = abandonment.signal;
-	/** Whether an item of `each` is under way. */
+	/** Whether an item of `each`, or the step of `whole`, is under way. */
 	let itemUnderWay = false;
 
 	/** Throws `SyncCancelled` once the sync is cancelled. */
@@ -134,6 +141,15 @@ export function createSyncCancel(reportError: (error: unknown) => void): SyncCan
 				requested.addEventListener("abort", () => reject(new SyncCancelled()), { once: true });
 				prompt(requested).then(resolve, reject);
 			});
+		},
+		async whole(work) {
+			check();
+			itemUnderWay = true;
+			try {
+				return await work();
+			} finally {
+				itemUnderWay = false;
+			}
 		},
 		settled(work) {
 			const givenUp = new Promise<void>((resolve) => abandoned.addEventListener("abort", () => resolve(), { once: true }));
