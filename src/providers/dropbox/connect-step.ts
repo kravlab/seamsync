@@ -16,11 +16,12 @@ import {
 } from "../../engine/connect-step";
 import { ProviderError, type Provider } from "../../engine/provider";
 import { DROPBOX_APP_KEY_VARIABLE } from "./app-key";
-import { DropboxClient, exchangeCode } from "./client";
+import { exchangeCode, openClient, type DropboxClient } from "./client";
 import { writeFailure } from "./errors";
 import type { DropboxOptions, DropboxTransfers } from "./options";
 import { createPkce } from "./pkce";
 import { DROPBOX_PROVIDER_ID, createDropboxProvider } from "./provider";
+import { withRequestTimeout } from "./request-timeout";
 import { expectValue, listFolder, lookupTag, routeFailure, summary, writeErrorOf, type Metadata } from "./routes";
 
 const AUTHORIZE_URL = "https://www.dropbox.com/oauth2/authorize";
@@ -31,8 +32,9 @@ const AUTHORIZE_URL = "https://www.dropbox.com/oauth2/authorize";
  */
 const DROPBOX_SCOPES: readonly string[] = ["files.metadata.read", "files.content.read", "files.content.write", "account_info.read"];
 
-/** Builds the Dropbox connect step. */
-export function createDropboxConnectStep({ appKey, http, clock, transfers }: DropboxOptions): ConnectStep {
+/** Builds the Dropbox connect step; every request of it keeps to the Request timeout. */
+export function createDropboxConnectStep(options: DropboxOptions): ConnectStep {
+	const { appKey, clock, transfers } = options;
 	return {
 		providerId: DROPBOX_PROVIDER_ID,
 
@@ -43,8 +45,8 @@ export function createDropboxConnectStep({ appKey, http, clock, transfers }: Dro
 			return {
 				authorizeUrl: authorizeUrl(appKey, pkce.challenge),
 				async complete(code) {
-					const tokens = await exchangeCode(http, clock, appKey, code, pkce.verifier);
-					const client = new DropboxClient(http, clock, appKey, tokens.refreshToken, tokens.accessToken);
+					const tokens = await exchangeCode(withRequestTimeout(options), clock, appKey, code, pkce.verifier);
+					const client = openClient(options, tokens.refreshToken, { accessToken: tokens.accessToken });
 					const { account_id: accountId } = (await currentAccount(client)) as { account_id?: unknown };
 					if (typeof accountId !== "string") {
 						throw new ProviderError({ category: "permanent" }, "account without an account_id");
@@ -55,7 +57,7 @@ export function createDropboxConnectStep({ appKey, http, clock, transfers }: Dro
 		},
 
 		access(secret: string): AccountAccess {
-			return createAccess(new DropboxClient(http, clock, appKey, secret), transfers);
+			return createAccess(openClient(options, secret), transfers);
 		},
 	};
 }

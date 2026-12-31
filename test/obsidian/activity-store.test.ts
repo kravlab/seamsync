@@ -44,6 +44,8 @@ describe("stored activity log", () => {
 				[
 					"notConnected",
 					"connected",
+					"cancelling",
+					"syncCancelled",
 					"synced",
 					"offline",
 					"reconnectNeeded",

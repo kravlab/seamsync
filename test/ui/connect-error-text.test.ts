@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { copiedError, withConnectErrorLog } from "../../src/ui/connect-error-text";
 import { ManualClock } from "../fakes/manual-clock";
-import { RecordingUi } from "../fakes/test-device";
+import { RecordingUi } from "../fakes/recording-ui";
 
 /** 2026-10-21 16:37 on the test machine's own clock. */
 const AFTERNOON = new Date(2026, 9, 21, 16, 37).getTime();

@@ -1,7 +1,7 @@
 import { createDropboxConnectStep } from "../../src/providers/dropbox/connect-step";
 import { FakeDropbox } from "../fakes/fake-dropbox";
 import { ManualClock } from "../fakes/manual-clock";
-import { testTransfers } from "../support/dropbox-remote";
+import { testDropboxOptions } from "../support/dropbox-remote";
 import { describeConnectStepContract } from "./connect-step-contract";
 
 describeConnectStepContract("Dropbox", () => {
@@ -10,12 +10,7 @@ describeConnectStepContract("Dropbox", () => {
 	const account = dropbox.addAccount("dbid:account-1");
 	const other = dropbox.addAccount("dbid:account-2");
 	return Promise.resolve({
-		connectStep: createDropboxConnectStep({
-			appKey: "test-app-key",
-			http: dropbox.requestUrl,
-			clock,
-			transfers: testTransfers(),
-		}),
+		connectStep: createDropboxConnectStep(testDropboxOptions(dropbox, clock)),
 		accountId: account.accountId,
 		approve: (authorizeUrl) => Promise.resolve(dropbox.approve(authorizeUrl, account)),
 		otherAccountId: other.accountId,

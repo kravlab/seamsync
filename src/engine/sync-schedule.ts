@@ -82,6 +82,6 @@ export function parsePollInterval(typed: string): SecondsSetting | null {
 }
 
 /** The duration of `seconds` s in seconds and milliseconds. */
-function durationOf(seconds: number): SecondsSetting {
+export function durationOf(seconds: number): SecondsSetting {
 	return { seconds, ms: seconds * SECOND_MS };
 }

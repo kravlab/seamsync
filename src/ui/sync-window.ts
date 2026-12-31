@@ -12,6 +12,7 @@ import { helpSections } from "./help-text";
 import { fitForPhone } from "./phone-modal";
 import { skippedLines } from "./skipped-text";
 import { statusTone } from "./status-look";
+import { syncButtons } from "./sync-buttons";
 import { statusText } from "./status-text";
 import { tabContent } from "./sync-tab-content";
 
@@ -39,6 +40,8 @@ export interface ShownSyncSource {
 export interface SyncWindowActions {
 	/** Starts a sync from the user ("Sync now"). */
 	syncNow(): void;
+	/** Cancels the sync under way ("Cancel"). */
+	cancel(): void;
 	/** Opens the connect window, to log in again or connect at all. */
 	connect(): void;
 	/** Opens the vault file `path`, with the cursor on its first Conflict block when `atFirstConflict`. */
@@ -54,7 +57,9 @@ export interface SyncWindowActions {
 /**
  * The Sync window (spec, "Status, notices, guidance"): the status with its
  * dot and counts, a "Sync now" button, or "Reconnect" while sync is paused
- * for a new login ("Connect" without a Connection), and four tabs:
+ * for a new login ("Connect" without a Connection), and four tabs. While a
+ * sync runs, "Sync now" is disabled and "Cancel" stands to its left
+ * (sync-buttons.ts). The tabs are:
  * Conflicts (files with Conflict blocks, Conflict copies, kept
  * configuration versions with "Restore local"), Skipped (each file with
  * its reason), Activity (the log in plain words, with "Copy for a bug
@@ -67,8 +72,9 @@ export interface SyncWindowActions {
 export class SyncWindow extends Modal {
 	/** Stops the updates on change, while open. */
 	private stopListening: (() => void) | undefined;
-	/** The header's dot, status text and button, drawn on open. */
-	private header: { dot: HTMLElement; text: HTMLElement; button: HTMLButtonElement } | undefined;
+	/** The header's dot, status text and button, and what shows a status on its buttons; drawn on open. */
+	private header:
+		{ dot: HTMLElement; text: HTMLElement; button: HTMLButtonElement; showControls: (status: SyncStatus) => void } | undefined;
 	/** The tab buttons, drawn on open. */
 	private readonly tabButtons = new Map<SyncTab, HTMLButtonElement>();
 	/** Where the shown tab's body is drawn. */
@@ -117,12 +123,12 @@ export class SyncWindow extends Modal {
 		const { contentEl } = this;
 		contentEl.empty();
 		const header = contentEl.createDiv({ cls: "seamsync-sync-header" });
-		this.header = {
-			dot: header.createSpan(),
-			text: header.createSpan(),
-			button: header.createEl("button", { cls: "mod-cta" }),
-		};
-		this.header.button.addEventListener("click", () => this.headerAction());
+		const dot = header.createSpan();
+		const text = header.createSpan();
+		const button = header.createDiv({ cls: "seamsync-sync-buttons" }).createEl("button", { cls: "mod-cta" });
+		button.addEventListener("click", () => this.headerAction());
+		const showControls = syncButtons(button, this.strings.cancelSync, () => this.actions.cancel());
+		this.header = { dot, text, button, showControls };
 		const tabs = contentEl.createDiv({ cls: "seamsync-sync-tabs", attr: { role: "tablist" } });
 		for (const tab of ["conflicts", "skipped", "activity", "help"] as const) {
 			const button = tabs.createEl("button", { cls: "seamsync-sync-tab", attr: { role: "tab" } });
@@ -158,7 +164,7 @@ export class SyncWindow extends Modal {
 		this.modalEl.scrollTop = scrolled.modal;
 	}
 
-	/** The status dot and text, and the label of the button for what the status calls for. */
+	/** The status dot and text, the label of the button for what the status calls for, and the buttons' state. */
 	private updateHeader(shown: ShownSync): void {
 		if (this.header === undefined) return;
 		const { strings } = this;
@@ -167,6 +173,7 @@ export class SyncWindow extends Modal {
 		this.header.text.setText(statusText(shown.status, shown.conflicts, shown.skipped, strings));
 		const label = state === "reconnectNeeded" ? strings.reconnect : state === "notConnected" ? strings.connect : strings.syncNow;
 		this.header.button.setText(label);
+		this.header.showControls(shown.status);
 	}
 
 	/** What the header's button does for the status shown now: log in (again) while one is needed, otherwise sync. */

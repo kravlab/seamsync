@@ -1,5 +1,6 @@
-import type { Clock } from "../../engine/ports";
+import type { Clock, Scheduler } from "../../engine/ports";
 import type { RequestLimit } from "../../engine/request-limit";
+import type { RequestTimeout } from "../../engine/sync-waits";
 import type { HttpClient } from "./http";
 
 /** What the Dropbox connect step and connector are built from. */
@@ -12,6 +13,10 @@ export interface DropboxOptions {
 	readonly clock: Clock;
 	/** How file content moves. */
 	readonly transfers: DropboxTransfers;
+	/** Runs the timer of each request's Request timeout. */
+	readonly scheduler: Scheduler;
+	/** This device's current Request timeout, read when a request is sent. */
+	readonly requestTimeout: () => RequestTimeout;
 }
 
 /** Resolves after `ms`: a pause, such as before a session request is retried. */

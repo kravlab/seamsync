@@ -3,8 +3,8 @@
  * and change detection", "Concurrency and the no-loss guarantee"). It
  * lists both sides, compares them with the Sync snapshot, uploads first,
  * then downloads, and records each path in the snapshot only once both
- * sides hold the same content. Nothing else is persisted, so a sync cut
- * off at any point re-derives its remaining work next time.
+ * sides hold the same content. Nothing else is persisted, so a sync cut off
+ * at any point, or cancelled, re-derives its remaining work next time.
  *
  * What a sync does per path, with the snapshot entry S, the vault file L
  * and the Remote file R:
@@ -74,9 +74,8 @@
  * or size is skipped and reported instead of stopping the sync.
  *
  * Everything else is left as it is on both sides: a file and a folder at
- * one path. A merged
- * upload refused by its precondition is left too; the next sync merges
- * again.
+ * one path. A merged upload refused by its precondition is left too; the
+ * next sync merges again.
  */
 import {
 	configurationCategoriesOf,
@@ -99,7 +98,8 @@ import {
 	type VaultPath,
 } from "./local-vault";
 import { comparePaths, foldersDownTo, isWithin, parentOf, pathKey } from "./paths";
-import type { Clock, ConfigurationConflictStore, DeviceIdentity, DeviceStore, RemoteFeed, UiPort } from "./ports";
+import type { Clock, ConfigurationConflictStore, DeviceIdentity, DeviceStore, RemoteFeed } from "./ports";
+import type { SyncUi } from "./ui-port";
 import {
 	isFailure,
 	type Change,
@@ -110,7 +110,7 @@ import {
 	type RemoteEntry,
 	type RemoteFile,
 } from "./provider";
-import { ConnectionChanged } from "./connection-epoch";
+import type { SyncSteps } from "./sync-cancel";
 import type { DifferingOutcome, FirstSyncPreview, FirstSyncTally } from "./first-sync";
 import { namedProvider, pathCodec } from "./name-policy";
 import { contentKindOf, type RemoteSettings } from "./remote-metadata";
@@ -151,7 +151,7 @@ export interface SyncRun {
 	/** Tells when the post-edit pause has passed, and names Conflict copies. */
 	readonly clock: Clock;
 	/** Where Conflict copies are announced. */
-	readonly ui: UiPort;
+	readonly ui: SyncUi;
 	/** When true, lists the Remote in full instead of using the change feed. */
 	readonly reconcile: boolean;
 	/** The post-edit pause in milliseconds, which holds back writes to the note being typed in. */
@@ -169,11 +169,10 @@ export interface SyncRun {
 	 */
 	readonly restores: readonly string[];
 	/**
-	 * Whether the Connection this sync runs for is still this device's:
-	 * checked once the user answered a prompt, which may be after Disconnect
-	 * (connection-epoch.ts); the sync then ends with `ConnectionChanged`.
+	 * Ends this sync between two items once the user cancelled it, and, on
+	 * the `check` after a prompt, after Disconnect (connection-epoch.ts).
 	 */
-	readonly inRunEpoch: () => boolean;
+	readonly steps: SyncSteps;
 	/**
 	 * Present when this is a First sync: the device has no Sync snapshot,
 	 * and entries left from a First sync cut off earlier are ignored, so it
@@ -245,7 +244,7 @@ export async function runSync({
 	configuration,
 	renameHints,
 	restores,
-	inRunEpoch,
+	steps: { each, check },
 	firstSync,
 }: SyncRun): Promise<SyncRunResult> {
 	// A First sync is a union: entries left from one cut off earlier must not turn into renames or deletions.
@@ -268,7 +267,7 @@ export async function runSync({
 		snapshot.delete(path);
 	}
 	// The user's own choice, not another device's change: no restart notice.
-	for (const id of restores) await restoreKept(unwatchedVault, configurationConflicts, id);
+	for (const id of each(restores)) await restoreKept(unwatchedVault, configurationConflicts, id);
 	const { caseInsensitive } = storedAs.nameRules;
 	const codec = withConfigurationFolder(
 		pathCodec(storedAs.nameRules, settings.namePolicy),
@@ -849,7 +848,7 @@ export async function runSync({
 			listed.cursor === undefined ? null : { cursor: listed.cursor, namePolicy: settings.namePolicy, entries: listed.entries };
 		const current = await listRemote(provider, since, true, false);
 		const contents = folderContents(current.entries.map((entry) => keyOf(entry.path)));
-		for (const folder of deepestFirst(folders)) {
+		for (const folder of each(deepestFirst(folders))) {
 			if (!contents.isEmpty(keyOf(folder))) continue;
 			try {
 				await provider.delete(folder);
@@ -871,7 +870,7 @@ export async function runSync({
 	 */
 	async function trashVaultFolders(folders: readonly VaultPath[]): Promise<void> {
 		const contents = folderContents((await vault.list()).map((entry) => entry.path));
-		for (const folder of deepestFirst(folders)) {
+		for (const folder of each(deepestFirst(folders))) {
 			if (remote.has(folder) || !contents.isEmpty(folder)) continue;
 			if (contents.has(folder)) await vault.trash(folder);
 			contents.remove(folder);
@@ -1007,7 +1006,7 @@ export async function runSync({
 
 	if (firstSync !== undefined) {
 		const answer = await ui.askFirstSync(await firstSyncPreview());
-		if (!inRunEpoch()) throw new ConnectionChanged();
+		check();
 		if (answer === null) return { held: "firstSync", skipped: skipped(), snapshot };
 		keepRemote = answer.differing === "keepRemote";
 		await firstSync.begin();
@@ -1049,10 +1048,10 @@ export async function runSync({
 		guard,
 	);
 	const answer = reason === null ? "apply" : await ui.askDeletions({ reason, toRemote: toRemotePaths, toVault: deletions.toVault });
-	if (!inRunEpoch()) throw new ConnectionChanged();
+	check();
 	if (answer === null) return { held: "deletions", skipped: skipped(), snapshot };
 
-	const { deferred, leftRemoteFolders } = await carryRenames(renames, {
+	const { deferred, leftRemoteFolders } = await carryRenames(renames, each, {
 		provider,
 		vault,
 		deviceStore,
@@ -1076,29 +1075,29 @@ export async function runSync({
 		forget,
 	});
 	const localFiles = [...localEntries.values()].filter((entry): entry is VaultFile => entry.kind === "file");
-	for (const file of sortedForUpload(localFiles, settings)) {
+	for (const file of each(sortedForUpload(localFiles, settings))) {
 		if (!deletedThere.has(file.path) && !deferred.has(file.path)) await uploadFile(file);
 	}
-	for (const entry of sortedByPath([...localEntries.values()])) {
+	for (const entry of each(sortedByPath([...localEntries.values()]))) {
 		if (entry.kind === "folder") await uploadFolder(entry.path);
 	}
-	for (const path of deletions.forgotten) await forget(path);
-	for (const path of deletions.remoteChanged) await restoreDeletedHere(path);
-	for (const path of deletions.localChanged) await keepEditedHere(path, true);
+	for (const path of each(deletions.forgotten)) await forget(path);
+	for (const path of each(deletions.remoteChanged)) await restoreDeletedHere(path);
+	for (const path of each(deletions.localChanged)) await keepEditedHere(path, true);
 	if (answer === "apply") {
-		for (const { path, revision } of deletions.toRemote) await deleteRemoteFile(path, revision);
-		for (const path of deletions.toVault) await trashDeletedThere(path);
+		for (const { path, revision } of each(deletions.toRemote)) await deleteRemoteFile(path, revision);
+		for (const path of each(deletions.toVault)) await trashDeletedThere(path);
 		if (deletions.foldersToRemote.length > 0) await deleteRemoteFolders(deletions.foldersToRemote);
 		if (deletions.foldersToVault.length > 0) await trashVaultFolders(deletions.foldersToVault);
 	} else {
 		// Restore: each deleted file and folder goes back to the side it was deleted from.
-		for (const path of toRemotePaths) await downloadBack(path);
-		for (const path of deletions.toVault) await keepEditedHere(path, false);
-		for (const path of deletions.foldersToRemote) await ensureVaultFolder(path);
-		for (const path of deletions.foldersToVault) await ensureRemoteFolder(path);
+		for (const path of each(toRemotePaths)) await downloadBack(path);
+		for (const path of each(deletions.toVault)) await keepEditedHere(path, false);
+		for (const path of each(deletions.foldersToRemote)) await ensureVaultFolder(path);
+		for (const path of each(deletions.foldersToVault)) await ensureRemoteFolder(path);
 	}
 	if (leftRemoteFolders.length > 0) await deleteRemoteFolders(leftRemoteFolders);
-	for (const entry of sortedByPath([...remote.values()])) {
+	for (const entry of each(sortedByPath([...remote.values()]))) {
 		if (entry.kind === "folder") await downloadFolder(entry.path);
 		else await downloadFile(entry);
 	}

@@ -218,7 +218,13 @@
 	gap: var(--size-4-2);
 }
 
-.seamsync-sync-header button {
+/* "Sync now" and, while a sync runs, "Cancel" to its left: together at
+   the end of the header, wrapping where a phone is too narrow for both. */
+.seamsync-sync-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: var(--size-4-2);
 	margin-inline-start: auto;
 }
 

@@ -31,11 +31,12 @@
  * content.
  */
 import { contentHash } from "./content-hash";
-import type { LocalVault, VaultEntry, VaultFile, VaultPath } from "./local-vault";
+import type { VaultEntry, VaultFile, VaultPath } from "./local-vault";
 import { comparePaths, followMoves, isWithin, movedAlong, parentOf, type Move } from "./paths";
-import type { DeviceStore, UiPort } from "./ports";
-import { isFailure, type Precondition, type Provider, type RemoteContent, type RemoteEntry, type RemoteFile } from "./provider";
+import { isFailure, type Precondition, type RemoteContent, type RemoteEntry, type RemoteFile } from "./provider";
 import type { RemoteRename, Rename, RenamedOnBoth, Renames } from "./renames";
+import type { SyncSteps } from "./sync-cancel";
+import type { SyncRun } from "./sync-run";
 import type { SnapshotEntry, SyncedFile } from "./sync-snapshot";
 
 /**
@@ -44,11 +45,7 @@ import type { SnapshotEntry, SyncedFile } from "./sync-snapshot";
  * renames updates as it goes, and the steps it shares with the rest of
  * the sync.
  */
-export interface RenameSync {
-	readonly provider: Provider;
-	readonly vault: LocalVault;
-	readonly deviceStore: DeviceStore;
-	readonly ui: UiPort;
+export interface RenameSync extends Pick<SyncRun, "provider" | "vault" | "deviceStore" | "ui"> {
 	/** The Sync snapshot as this sync holds it. */
 	readonly snapshot: Map<VaultPath, SnapshotEntry>;
 	/** The Remote's entries as this sync knows them, by vault path. */
@@ -101,8 +98,11 @@ export interface CarriedRenames {
 	readonly leftRemoteFolders: readonly VaultPath[];
 }
 
-/** Carries `renames`, found for the sync `sync`, to the side each is missing from. */
-export async function carryRenames(renames: Renames, sync: RenameSync): Promise<CarriedRenames> {
+/**
+ * Carries `renames`, found for the sync `sync`, to the side each is missing
+ * from, one of `each` at a time, so a cancelled sync finishes the one under way.
+ */
+export async function carryRenames(renames: Renames, each: SyncSteps["each"], sync: RenameSync): Promise<CarriedRenames> {
 	const { provider, vault, deviceStore, ui, snapshot, remote, walked } = sync;
 	/** Folders this sync moved, in order, in the vault and on the Remote: what was inside went along. */
 	const vaultMoves: Move[] = [];
@@ -375,12 +375,12 @@ export async function carryRenames(renames: Renames, sync: RenameSync): Promise<
 		else if (!insideRenamedFolder(rename, kept)) ui.showNotice({ kind: "renameBeatsDelete", path: rename.to, deletedOn });
 	}
 
-	for (const rename of sortedByFrom(renames.toRemote)) await carryToRemote(rename);
-	for (const rename of sortedByFrom(renames.toVault)) await carryToVault(rename);
-	for (const rename of sortedByFrom(renames.differentOnBoth)) await takeRemoteName(rename);
-	for (const { from, to, revision } of renames.sameOnBoth) await moveEntry(from, to, revision);
-	for (const rename of renames.keptHere) await keepRenamed(rename, renames.keptHere, "otherDevice");
-	for (const rename of renames.keptThere) await keepRenamed(rename, renames.keptThere, "thisDevice");
+	for (const rename of each(sortedByFrom(renames.toRemote))) await carryToRemote(rename);
+	for (const rename of each(sortedByFrom(renames.toVault))) await carryToVault(rename);
+	for (const rename of each(sortedByFrom(renames.differentOnBoth))) await takeRemoteName(rename);
+	for (const { from, to, revision } of each(renames.sameOnBoth)) await moveEntry(from, to, revision);
+	for (const rename of each(renames.keptHere)) await keepRenamed(rename, renames.keptHere, "otherDevice");
+	for (const rename of each(renames.keptThere)) await keepRenamed(rename, renames.keptThere, "thisDevice");
 	return { deferred, leftRemoteFolders };
 }
 

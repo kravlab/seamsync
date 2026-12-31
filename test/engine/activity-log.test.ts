@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ACTIVITY_LIMIT, withActivityLog, type ActivityEvent, type ActivityStore } from "../../src/engine/activity-log";
 import { ManualClock } from "../fakes/manual-clock";
-import { RecordingUi } from "../fakes/test-device";
+import { RecordingUi } from "../fakes/recording-ui";
 
 /** An activity store in memory, as a device keeps it between restarts. */
 class InMemoryActivityStore implements ActivityStore {
@@ -62,6 +62,20 @@ describe("the activity log", () => {
 			{ state: "connected" },
 		]);
 		expect(inner.statuses).toHaveLength(8);
+	});
+
+	it("keeps Cancelling… and the pause of a cancelled sync, a repeated pause only once", () => {
+		const { inner, ui } = loggedUi();
+		for (const status of [
+			{ state: "syncing" },
+			{ state: "cancelling" },
+			{ state: "syncCancelled" },
+			{ state: "syncCancelled" },
+		] as const) {
+			ui.showStatus(status);
+		}
+
+		expect(inner.lastActivity?.map((event) => event.kind === "status" && event.status.state)).toEqual(["syncCancelled", "cancelling"]);
 	});
 
 	it("keeps a failure again when only its detail changed, and once when the detail is the same", () => {
@@ -137,7 +151,8 @@ describe("the activity log", () => {
 
 		ui.showSkipped([{ path: "big.pdf", reason: "tooLarge" }]);
 		ui.showConflicts(conflicts);
-		const answer = await ui.askFirstSync({ toDownload: [], toUpload: [], identical: [], differing: [] });
+		const { signal } = new AbortController();
+		const answer = await ui.askFirstSync({ toDownload: [], toUpload: [], identical: [], differing: [] }, signal);
 
 		expect(inner.lastSkipped).toEqual([{ path: "big.pdf", reason: "tooLarge" }]);
 		expect(inner.lastConflicts).toEqual(conflicts);

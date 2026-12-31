@@ -26,7 +26,8 @@ describe("a snapshot database from the build before First sync", { timeout: DEVI
 
 		const laptop = await devices.restart(before, () => downgradeToSchema3(before.app));
 		await laptop.app.vault.process(fileOn(laptop, "note.md"), () => "changed after the update");
-		laptop.runCommand("sync-now");
+		// "Sync now" is offered once the sync of opening the vault has ended.
+		await vi.waitFor(() => laptop.runCommand("sync-now"), PLUGIN_WAIT);
 
 		await vi.waitFor(() => expect(remoteText(account, "Laptop vault", "note.md")).toBe("changed after the update"), PLUGIN_WAIT);
 		await vi.waitFor(() => expect(laptop.status()).toContain(strings.statusSynced), PLUGIN_WAIT);

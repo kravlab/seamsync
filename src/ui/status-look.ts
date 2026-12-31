@@ -13,11 +13,13 @@ export function statusTone(status: SyncStatus): StatusTone {
 		case "synced":
 			return "ok";
 		case "syncing":
+		case "cancelling":
 			return "busy";
 		case "connected":
 		case "notConnected":
 		case "offline":
 			return "idle";
+		case "syncCancelled":
 		case "deletionsOnHold":
 		case "firstSyncWaiting":
 		case "settingsCollision":
@@ -35,10 +37,12 @@ export function statusIcon(status: SyncStatus): string {
 		case "connected":
 			return "cloud";
 		case "syncing":
+		case "cancelling":
 			return "refresh-cw";
 		case "notConnected":
 		case "offline":
 			return "cloud-off";
+		case "syncCancelled":
 		case "deletionsOnHold":
 		case "firstSyncWaiting":
 		case "settingsCollision":

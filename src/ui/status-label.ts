@@ -14,6 +14,8 @@ export function statusLabel(status: SyncStatus, strings: Strings): string {
 			return strings.statusConnected;
 		case "syncing":
 			return strings.statusSyncing;
+		case "cancelling":
+			return strings.statusCancelling;
 		case "synced":
 			return strings.statusSynced;
 		case "offline":
@@ -28,5 +30,7 @@ export function statusLabel(status: SyncStatus, strings: Strings): string {
 			return strings.statusFirstSyncWaiting;
 		case "settingsCollision":
 			return strings.statusSettingsCollision;
+		case "syncCancelled":
+			return strings.statusSyncCancelled;
 	}
 }

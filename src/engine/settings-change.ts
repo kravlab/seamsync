@@ -3,10 +3,11 @@
  * guarantee"): how a change made on this device meets one another device
  * made meanwhile, and what stops a change of the name policy.
  */
-import { ConnectionChanged } from "./connection-epoch";
 import type { VaultPath } from "./local-vault";
 import { pathCodec, type NamePolicy } from "./name-policy";
-import type { DeviceStore, UiPort } from "./ports";
+import type { DeviceStore } from "./ports";
+import type { SyncSteps } from "./sync-cancel";
+import type { SyncUi } from "./ui-port";
 import { isFailure, type NameRules, type Provider, type RemotePath } from "./provider";
 import { readRemoteSettings, writeRemoteSettings, type RemoteSettings, type StoredSettings } from "./remote-metadata";
 import { MEBIBYTE } from "./request-limit";
@@ -131,14 +132,14 @@ export type AppliedSettings =
  * meanwhile, which the next sync brings; one that joined this change is
  * now made from the settings written. The settings the sync goes on
  * with are kept as the ones known on this device. A disconnect during the
- * prompt, which `inRunEpoch` tells, ends it writing nothing.
+ * prompt, on which `check` throws, ends it writing nothing.
  */
 export async function applySettingsChange(
 	provider: Provider,
 	deviceStore: DeviceStore,
-	ui: Pick<UiPort, "askSettingsCollision" | "showNotice">,
+	ui: Pick<SyncUi, "askSettingsCollision" | "showNotice">,
 	stored: StoredSettings,
-	inRunEpoch: () => boolean,
+	check: SyncSteps["check"],
 ): Promise<AppliedSettings> {
 	const pending = await deviceStore.loadSettingsChange();
 	if (pending === null) {
@@ -152,7 +153,7 @@ export async function applySettingsChange(
 		let result = merged;
 		if (collisions.length > 0) {
 			const answer = await ui.askSettingsCollision({ collisions, mine: change.wanted, remote: current.settings });
-			if (!inRunEpoch()) throw new ConnectionChanged();
+			check();
 			if (answer === null) return { kind: "held" };
 			for (const name of answer.keepMine) result = { ...result, [name]: change.wanted[name] };
 		}

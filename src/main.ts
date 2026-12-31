@@ -16,6 +16,7 @@ import { ObsidianRequestLimitStore } from "./obsidian/request-limit-store";
 import { updateRibbonMenuEntry } from "./obsidian/ribbon-menu-entry";
 import { ObsidianScheduleStore } from "./obsidian/schedule-store";
 import { ObsidianSecretStore } from "./obsidian/secret-store";
+import { ObsidianWaitsStore } from "./obsidian/waits-store";
 import { DROPBOX_APP_KEY } from "./providers/dropbox/app-key";
 import { createDropboxConnectStep } from "./providers/dropbox/connect-step";
 import type { DropboxOptions } from "./providers/dropbox/options";
@@ -34,6 +35,7 @@ import { createKeyboardBar, type KeyboardBar } from "./ui/keyboard-bar";
 import { RestoreConfigurationModal } from "./ui/restore-configuration-modal";
 import { SeamsyncSettingTab } from "./ui/settings-tab";
 import { StatusIndicator } from "./ui/status-indicator";
+import { addSyncCommands } from "./ui/sync-commands";
 import { SyncWindow, type ShownSyncSource, type SyncTab } from "./ui/sync-window";
 
 /**
@@ -45,10 +47,9 @@ export default class SeamsyncPlugin extends Plugin {
 	 * Called by Obsidian when the plugin is enabled or the app starts. Builds
 	 * the connection service and the sync engine over Dropbox and this
 	 * device's vault and stores, with the activity log in front of the UI,
-	 * adds the status entry point and the Sync window it opens, the
-	 * commands (open the window or one of its tabs, Reconnect while paused
-	 * for it, Sync now, Full reconcile, Restore local configuration) and the
-	 * settings tab, then shows the state of this device's Connection.
+	 * adds the status entry point and the Sync window it opens, the commands (open
+	 * the window or a tab of it; Reconnect, Sync now, Full reconcile and Cancel sync
+	 * while of use; Restore local configuration) and the settings tab, then shows the Connection.
 	 * Strings follow Obsidian's language as read at load. The engine and
 	 * its listeners start once Obsidian's layout is ready; a plugin unloaded
 	 * before that, or while this method waits, starts and reads nothing more.
@@ -57,6 +58,7 @@ export default class SeamsyncPlugin extends Plugin {
 		const strings = selectStrings(getLanguage());
 		const requestLimit = new ObsidianRequestLimitStore(this.app);
 		const schedule = new ObsidianScheduleStore(this.app);
+		const waits = new ObsidianWaitsStore(this.app);
 		const deletionGuard = new ObsidianDeletionGuardStore(this.app);
 		const categories = new ObsidianConfigurationCategoriesStore(this.app);
 		const scheduler = this.scheduler();
@@ -72,6 +74,8 @@ export default class SeamsyncPlugin extends Plugin {
 						scheduler.schedule(ms, resolve);
 					}),
 			},
+			scheduler,
+			requestTimeout: () => waits.load().requestTimeout,
 		};
 		const deviceStore = new ObsidianDeviceStore(this.app);
 		this.register(() => deviceStore.close());
@@ -121,6 +125,7 @@ export default class SeamsyncPlugin extends Plugin {
 			scheduler,
 			ui,
 			schedule: () => schedule.load(),
+			cancelWait: () => waits.load().cancelWait,
 			deletionGuard: () => deletionGuard.load(),
 			configurationCategories: () => categories.load(),
 			pluginDir,
@@ -135,6 +140,7 @@ export default class SeamsyncPlugin extends Plugin {
 		const syncNow = (): void => {
 			engine.sync().catch((error: unknown) => console.error("seamsync: sync failed", error));
 		};
+		const userSync = { syncNow, cancel: (): void => engine.cancel() };
 		// Visibility and network events sync on their own, so they do not lift a Deletion guard hold.
 		const syncAutomatically = (): void => {
 			engine.sync("automatic").catch((error: unknown) => console.error("seamsync: sync failed", error));
@@ -179,7 +185,7 @@ export default class SeamsyncPlugin extends Plugin {
 				strings,
 				indicator,
 				{
-					syncNow,
+					...userSync,
 					connect: openConnect,
 					openFile: (path, atFirstConflict) => {
 						this.openVaultFile(path, atFirstConflict, strings).catch((error: unknown) =>
@@ -202,23 +208,7 @@ export default class SeamsyncPlugin extends Plugin {
 			);
 			syncWindow.open();
 		};
-		this.addCommand({ id: "open-sync-window", name: strings.openSyncWindow, callback: () => openSyncWindow("conflicts") });
-		this.addCommand({ id: "show-conflicts", name: strings.showConflicts, callback: () => openSyncWindow("conflicts") });
-		this.addCommand({ id: "show-skipped", name: strings.showSkipped, callback: () => openSyncWindow("skipped") });
-		this.addCommand({ id: "show-activity", name: strings.showActivity, callback: () => openSyncWindow("activity") });
-		this.addCommand({ id: "show-help", name: strings.showHelp, callback: () => openSyncWindow("help") });
-		this.addCommand({
-			id: "reconnect",
-			name: strings.reconnectCommand,
-			// Offered only while sync is paused for a new login.
-			checkCallback: (checking) => {
-				if (indicator.shown().status.state !== "reconnectNeeded") return false;
-				if (!checking) openConnect();
-				return true;
-			},
-		});
-		this.addCommand({ id: "sync-now", name: strings.syncNow, callback: syncNow });
-		this.addCommand({ id: "full-reconcile", name: strings.fullReconcile, callback: fullReconcile });
+		addSyncCommands(this, strings, indicator, { openSyncWindow, connect: openConnect, ...userSync, fullReconcile });
 		this.addCommand({
 			id: "restore-local-configuration",
 			name: strings.restoreConfiguration,
@@ -256,11 +246,12 @@ export default class SeamsyncPlugin extends Plugin {
 			connection,
 			strings,
 			openConnect,
-			syncNow,
+			{ source: indicator, ...userSync },
 			(base, wanted) => engine.changeSettings(base, wanted),
 			() => openSyncWindow("help"),
 			requestLimit,
 			schedule,
+			waits,
 			deletionGuard,
 			categories,
 			keyboardBar,

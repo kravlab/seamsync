@@ -4,20 +4,16 @@
  * supply fakes; the engine never imports Obsidian.
  */
 import type { ConfigurationCategories } from "./configuration";
-import type { SyncConflicts } from "./conflicts";
 import type { ConnectionEpoch } from "./connection-epoch";
-import type { DeletionAnswer, DeletionGuardSettings, DeletionPrompt } from "./deletion-guard";
-import type { FirstSyncAnswer, FirstSyncPreview } from "./first-sync";
+import type { DeletionGuardSettings } from "./deletion-guard";
 import type { LocalVault, VaultPath } from "./local-vault";
 import type { NamePolicy } from "./name-policy";
-import type { SyncNotice } from "./notices";
 import type { Provider, RemoteEntry } from "./provider";
 import type { RemoteSettings } from "./remote-metadata";
-import type { SettingsChange, SettingsCollisionAnswer, SettingsCollisionPrompt } from "./settings-change";
-import type { SyncStatus } from "./status";
-import type { SkippedFile } from "./sync-listing";
-import type { SyncSchedule } from "./sync-schedule";
+import type { SettingsChange } from "./settings-change";
+import type { SecondsSetting, SyncSchedule } from "./sync-schedule";
 import type { SnapshotEntry, SyncSnapshot } from "./sync-snapshot";
+import type { UiPort } from "./ui-port";
 
 /**
  * This device's authorised link to an account and the Remote chosen there.
@@ -72,8 +68,12 @@ export interface ProviderConnector {
 	 * under `providerSecretId(providerId)`.
 	 */
 	readonly providerId: string;
-	/** Returns the Provider bound to the Connection's Remote. */
-	open(connection: Connection, secret: string): Promise<Provider>;
+	/**
+	 * Returns the Provider bound to the Connection's Remote. Once `abandoned`
+	 * is aborted, that Provider sends no further request; one already sent
+	 * cannot be called back.
+	 */
+	open(connection: Connection, secret: string, abandoned: AbortSignal): Promise<Provider>;
 }
 
 /**
@@ -230,48 +230,6 @@ export interface Scheduler {
 	schedule(delayMs: number, task: () => void): () => void;
 }
 
-/**
- * The engine's calls into the UI. Prompts are awaited for the user's
- * answer; more arrive with the tickets that raise them.
- */
-export interface UiPort {
-	/** Shows the current sync status. */
-	showStatus(status: SyncStatus): void;
-	/** Tells the user `notice` once, without waiting for an answer. */
-	showNotice(notice: SyncNotice): void;
-	/**
-	 * Shows the files the last sync left out for a reason the user is told
-	 * (sync-listing.ts), each with its reason, ordered by path; it replaces
-	 * the list shown before.
-	 */
-	showSkipped(files: readonly SkippedFile[]): void;
-	/**
-	 * Shows what is left in conflict on this device: files with Conflict
-	 * blocks, Conflict copies, and the local versions kept on configuration
-	 * conflicts, which the user can restore; it replaces the list shown
-	 * before.
-	 */
-	showConflicts(conflicts: SyncConflicts): void;
-	/**
-	 * Asks the user what to do about the deletions the Deletion guard
-	 * stopped, with the list to review, and resolves with the answer; null
-	 * when the prompt was closed without one.
-	 */
-	askDeletions(prompt: DeletionPrompt): Promise<DeletionAnswer>;
-	/**
-	 * Shows what a First sync would do and resolves when the user starts it,
-	 * with how to handle differing files, or null when the preview was
-	 * closed without starting.
-	 */
-	askFirstSync(preview: FirstSyncPreview): Promise<FirstSyncAnswer>;
-	/**
-	 * Asks the user which value each setting in a collision of two changes
-	 * of the shared Remote settings keeps, and resolves with the answer;
-	 * null when the prompt was closed without one.
-	 */
-	askSettingsCollision(prompt: SettingsCollisionPrompt): Promise<SettingsCollisionAnswer>;
-}
-
 /** Everything the engine is built from. */
 export interface EnginePorts {
 	readonly providers: ProviderConnector;
@@ -284,6 +242,8 @@ export interface EnginePorts {
 	readonly ui: UiPort;
 	/** This device's current schedule settings, read each time they are needed. */
 	readonly schedule: () => SyncSchedule;
+	/** This device's current Cancel wait, read each time a sync is cancelled. */
+	readonly cancelWait: () => SecondsSetting;
 	/** This device's current Deletion guard thresholds, read at the start of each sync. */
 	readonly deletionGuard: () => DeletionGuardSettings;
 	/** The configuration categories this device syncs now, read at the start of each sync. */

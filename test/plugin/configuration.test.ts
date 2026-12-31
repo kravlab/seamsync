@@ -84,10 +84,11 @@ async function carry(
 	path: string,
 	text: string,
 ): Promise<void> {
-	from.runCommand("sync-now");
+	// "Sync now" is offered only while no sync runs.
+	await vi.waitFor(() => from.runCommand("sync-now"), PLUGIN_WAIT);
 	await vi.waitFor(() => expect(configOnRemote(account, path)).toBe(text), PLUGIN_WAIT);
 	await devices.settle();
-	to.runCommand("sync-now");
+	await vi.waitFor(() => to.runCommand("sync-now"), PLUGIN_WAIT);
 	await vi.waitFor(async () => expect(await textOn(to, inConfig(to, path))).toBe(text), PLUGIN_WAIT);
 }
 
@@ -98,11 +99,11 @@ async function carry(
  */
 async function conflictOn(devices: PluginDevices, finder: PluginDevice, other: PluginDevice, account: FakeDropboxAccount) {
 	await other.app.vault.adapter.write(inConfig(other, PLUGIN_DATA), THEIRS);
-	other.runCommand("sync-now");
+	await vi.waitFor(() => other.runCommand("sync-now"), PLUGIN_WAIT);
 	await vi.waitFor(() => expect(configOnRemote(account, PLUGIN_DATA)).toBe(THEIRS), PLUGIN_WAIT);
 	await devices.settle();
 	await finder.app.vault.adapter.write(inConfig(finder, PLUGIN_DATA), MINE);
-	finder.runCommand("sync-now");
+	await vi.waitFor(() => finder.runCommand("sync-now"), PLUGIN_WAIT);
 	await vi.waitFor(async () => expect(await textOn(finder, inConfig(finder, PLUGIN_DATA))).toBe(THEIRS), PLUGIN_WAIT);
 	await synced(finder);
 }
