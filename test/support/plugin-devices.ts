@@ -26,6 +26,7 @@ import type { FakeDropboxAccount } from "../fakes/fake-dropbox-account";
 import type * as ObsidianFake from "../fakes/obsidian";
 import type { FakeApp } from "../fakes/obsidian-app";
 import {
+	APP_KEY,
 	PLUGIN_WAIT,
 	RequestsUnderWay,
 	buttonIn,
@@ -70,9 +71,6 @@ export interface DeviceOptions {
 	/** Whether it plays a phone (`Platform.isPhone`, `isMobile`). */
 	readonly phone?: boolean;
 }
-
-/** The app key the test build carries (test/vitest.config.mjs), which the fake Dropbox expects. */
-const APP_KEY = "test-app-key";
 
 /**
  * Sets the calling test file up for devices: the plugin's modules loaded

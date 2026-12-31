@@ -1,4 +1,15 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	readdirSync,
+	readlinkSync,
+	renameSync,
+	rmSync,
+	symlinkSync,
+	utimesSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -214,4 +225,50 @@ describe("names that differ only in case", () => {
 			expect(await readText(provider, "known.md")).toBe("known");
 		},
 	);
+});
+
+describe("what the account ignores in a folder", () => {
+	it("goes with the folder when a device moves it, at every depth", async () => {
+		const disk = new StoreOnDisk();
+		const provider = await disk.connect();
+		await provider.write("notes/a.md", bytes("a"));
+		await provider.write("notes/sub/b.md", bytes("b"));
+		symlinkSync("nowhere", disk.path("notes/link.md"));
+		symlinkSync("nowhere", disk.path("notes/sub/link.md"));
+
+		await reported(provider.capabilities.folderMove).moveFolder("notes", "moved");
+
+		expect(readdirSync(disk.path("")).sort()).toEqual(["moved"]);
+		expect(readlinkSync(disk.path("moved/link.md"))).toBe("nowhere");
+		expect(readlinkSync(disk.path("moved/sub/link.md"))).toBe("nowhere");
+	});
+
+	// Only a case-sensitive disk holds both names.
+	it.skipIf(existsSync(tmpdir().toUpperCase()))(
+		"goes with a moved folder also when it is a name that differs only in case from a synced one",
+		async () => {
+			const disk = new StoreOnDisk();
+			const provider = await disk.connect();
+			await provider.write("notes/sub/a.md", bytes("synced"));
+			writeFileSync(disk.path("notes/sub/A.md"), "by hand");
+
+			await reported(provider.capabilities.folderMove).moveFolder("notes", "moved");
+
+			expect(readdirSync(disk.path("moved/sub")).sort()).toEqual(["A.md", "a.md"]);
+			expect(readFileSync(disk.path("moved/sub/A.md"), "utf8")).toBe("by hand");
+			expect(readFileSync(disk.path("moved/sub/a.md"), "utf8")).toBe("synced");
+		},
+	);
+
+	it("goes with the folder when a device deletes it", async () => {
+		const disk = new StoreOnDisk();
+		const provider = await disk.connect();
+		await provider.createFolder("notes");
+		// The listing shows the folder empty, as before the engine deletes one.
+		symlinkSync("nowhere", disk.path("notes/link.md"));
+
+		await provider.delete("notes");
+
+		expect(readdirSync(disk.path(""))).toEqual([]);
+	});
 });

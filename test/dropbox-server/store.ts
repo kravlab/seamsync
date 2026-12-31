@@ -6,6 +6,7 @@ import { FakeDropboxAccount } from "../fakes/fake-dropbox-account";
 import { newDropboxState, type FakeDropboxState } from "../fakes/fake-dropbox-state";
 import { AccountFolder } from "./account-folder";
 import { ensureFolder, readIfThere, writeWhole } from "./disk";
+import { serialQueue } from "./serial-queue";
 
 /** What to open a store with. */
 export interface DropboxStoreOptions {
@@ -96,14 +97,8 @@ export function openStore({ folder, appKey, clock, accounts }: DropboxStoreOptio
 	};
 	takeIn();
 	save();
-	/** Settles once every task given to `inTurn` so far is done, failed or not. */
-	let idle: Promise<unknown> = Promise.resolve();
-	/** Runs `task` after those before it: one that ran while another waits would see the account and the disk apart. */
-	const inTurn = <T>(task: () => Promise<T> | T): Promise<T> => {
-		const done = idle.then(task);
-		idle = done.catch(() => undefined);
-		return done;
-	};
+	/** Requests and approvals go one at a time: one that ran while another waits would see the account and the disk apart. */
+	const { inTurn } = serialQueue();
 	return {
 		dropbox,
 		accounts: accounts.map(({ id, name }) => ({ id, name, folder: join(accountsFolder, name) })),

@@ -3,9 +3,9 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { isIPv6, type AddressInfo } from "node:net";
 import { clearTimeout, setTimeout } from "node:timers";
 import { json } from "../fakes/fake-dropbox-answers";
-import { dropboxUrl } from "./addresses";
+import { dropboxUrl, WEBSITE } from "./addresses";
 import { closable } from "./closable-store";
-import { dropboxRequest, failed, give, given, readBody, type Given } from "./exchange";
+import { dropboxAnswer, dropboxRequest, errorAnswer, readBody, sendAnswer, type ServerAnswer } from "./exchange";
 import { Failures, UNDISTURBED, type Fate } from "./failures";
 import { answerPage } from "./pages";
 import { openStore, type DropboxStore, type DropboxStoreOptions } from "./store";
@@ -51,14 +51,14 @@ export async function startDropboxServer({ host, port, log, ...storeOptions }: D
 	const failures = new Failures(store.dropbox);
 
 	/** The answer to `incoming`, a request for a page whose whole body is `body`. */
-	const pageAnswer = ({ method = "", url: target = "" }: IncomingMessage, body: ArrayBuffer): Promise<Given> =>
+	const pageAnswer = ({ method = "", url: target = "" }: IncomingMessage, body: ArrayBuffer): Promise<ServerAnswer> =>
 		answerPage({ method, target, form: new URLSearchParams(new TextDecoder().decode(body)) }, store, failures);
 	/** The answer to `incoming`, a request for Dropbox's `url` whose whole body is `body`. */
-	const apiAnswer = async (incoming: IncomingMessage, url: string, body: ArrayBuffer, fate: Fate): Promise<Given> => {
-		if (incoming.method !== "POST") return failed(405, "the API takes only POST", { Allow: "POST" });
+	const apiAnswer = async (incoming: IncomingMessage, url: string, body: ArrayBuffer, fate: Fate): Promise<ServerAnswer> => {
+		if (incoming.method !== "POST") return errorAnswer(405, "the API takes only POST", { Allow: "POST" });
 		if (fate.kind === "rateLimit") return rateLimited(fate.retryAfter);
-		if (fate.kind === "serverError") return failed(500, "an error of the fake Dropbox, turned on in its failures page");
-		return given(await store.serve(dropboxRequest(url, incoming, body)));
+		if (fate.kind === "serverError") return errorAnswer(500, "an error of the fake Dropbox, turned on in its failures page");
+		return dropboxAnswer(await store.serve(dropboxRequest(url, incoming, body)));
 	};
 	/** Answers one request, or cuts it off. */
 	const answer = async (incoming: IncomingMessage, outgoing: ServerResponse): Promise<void> => {
@@ -76,13 +76,13 @@ export async function startDropboxServer({ host, port, log, ...storeOptions }: D
 			(error: unknown) => {
 				// The reason stays out of the answer: an error of the disk names folders of this computer.
 				log(`${incoming.method} ${target.split("?")[0]}: ${error instanceof Error ? error.message : String(error)}`);
-				return failed(500, "the fake Dropbox failed; its log says why");
+				return errorAnswer(500, "the fake Dropbox failed; its log says why");
 			},
 		);
 		if (fate.kind === "serve" && fate.loseResponse) outgoing.destroy();
 		// Cut off here, or by a device that gave up or a server that closes: nobody waits for the answer any more.
 		if (outgoing.destroyed) return;
-		const timer = setTimeout(() => give(outgoing, found), fate.delayMs);
+		const timer = setTimeout(() => sendAnswer(outgoing, found), fate.delayMs);
 		outgoing.once("close", () => clearTimeout(timer));
 	};
 	server.on("request", (incoming, outgoing) => void answer(incoming, outgoing));
@@ -98,8 +98,8 @@ export async function startDropboxServer({ host, port, log, ...storeOptions }: D
 }
 
 /** Dropbox's answer to one request too many, asking to wait `seconds`. */
-function rateLimited(seconds: number): Given {
-	const answer = given(
+function rateLimited(seconds: number): ServerAnswer {
+	const answer = dropboxAnswer(
 		json(429, { error_summary: "too_many_requests/", error: { reason: { ".tag": "too_many_requests" }, retry_after: seconds } }),
 	);
 	return { ...answer, headers: { ...answer.headers, "Retry-After": String(seconds) } };
@@ -108,7 +108,7 @@ function rateLimited(seconds: number): Given {
 /** Dropbox's URL of the API request that `target` stands for; undefined for a page. */
 function apiUrl(target: string): string | undefined {
 	const url = dropboxUrl(target);
-	return url?.startsWith("https://www.dropbox.com/") ? undefined : url;
+	return url?.startsWith(`${WEBSITE}/`) ? undefined : url;
 }
 
 /** Resolves once `server` listens on `port` of `host`; rejects with the reason, in plain words where a user can act on it. */

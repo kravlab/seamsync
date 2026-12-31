@@ -9,8 +9,8 @@ import { makeTempDir } from "../scripts/support";
 import { testDropboxOptions } from "../support/dropbox-remote";
 import { openStore, type DropboxStore } from "./store";
 
-/** The accounts of every store of these tests: whose they are, and the names of their folders. */
-const ACCOUNTS = [
+/** The accounts of every store of these tests, and of every server unless a test names others: whose they are, and the names of their folders. */
+export const ACCOUNTS = [
 	{ id: "dbid:anna", name: "anna" },
 	{ id: "dbid:boris", name: "boris" },
 ];

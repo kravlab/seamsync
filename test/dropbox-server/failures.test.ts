@@ -101,7 +101,12 @@ describe("slow response", () => {
 		await server.turnOff("server error");
 		await server.turnOff("slow response");
 
-		expect(await milliseconds(provider.createFolder("last"))).toBeLessThan(290);
+		// An hour late would outlast the test's timeout: the answer arrives only if the failure is off.
+		await server.turnOn("slow response", "3600");
+		await server.turnOff("slow response");
+		await provider.createFolder("last");
+
+		expect((await provider.list()).entries.map(({ path }) => path)).toEqual(["last", "notes"]);
 	});
 });
 
@@ -173,11 +178,8 @@ describe("what was issued before a failure was turned on", () => {
 });
 
 /** An access token new to the login `secret`. */
-async function accessToken({ address }: TestServer, secret: string): Promise<string> {
-	const answer = await send("POST", `${address}/api/oauth2/token`, {
-		headers: { "Content-Type": "application/x-www-form-urlencoded" },
-		body: `grant_type=refresh_token&client_id=test-app-key&refresh_token=${secret}`,
-	});
+async function accessToken(server: TestServer, secret: string): Promise<string> {
+	const answer = await server.refreshToken(secret);
 	return (JSON.parse(answer.text) as { access_token: string }).access_token;
 }
 

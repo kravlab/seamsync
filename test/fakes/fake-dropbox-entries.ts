@@ -1,4 +1,5 @@
 /** The entries of a fake App Folder and their metadata as Dropbox gives it. */
+import { nameOf } from "../../src/engine/paths";
 import { sha256, sha256Hex } from "../support/sha256";
 
 /** A file revision of a fake App Folder. */
@@ -23,7 +24,7 @@ export type FakeDropboxEntry = { readonly kind: "folder"; readonly path: string;
 /** The Dropbox metadata of `entry`, tagged like `Metadata`, its `path_lower` folded with `fold`. */
 export function metadataOf(entry: FakeDropboxEntry, fold: (path: string) => string): Record<string, unknown> {
 	const common = {
-		name: entry.path.slice(entry.path.lastIndexOf("/") + 1),
+		name: nameOf(entry.path),
 		path_lower: fold(entry.path),
 		path_display: entry.path,
 		id: entry.id,
@@ -51,7 +52,7 @@ export function contentHashOf(data: ArrayBuffer): string {
 export function deletedMetadataOf(path: string, fold: (path: string) => string): Record<string, unknown> {
 	return {
 		".tag": "deleted",
-		name: path.slice(path.lastIndexOf("/") + 1),
+		name: nameOf(path),
 		path_lower: fold(path),
 		path_display: path,
 	};

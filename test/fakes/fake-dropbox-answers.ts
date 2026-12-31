@@ -32,6 +32,11 @@ export function routeError(summary: string, error: unknown): HttpResponse {
 	return json(409, { error_summary: summary, error });
 }
 
+/** The route error for a `path` argument that names no entry of the kind the route needs. */
+export function pathNotFound(): HttpResponse {
+	return routeError("path/not_found/", { ".tag": "path", path: { ".tag": "not_found" } });
+}
+
 /** A 401 auth error. */
 export function authError(tag: string): HttpResponse {
 	return json(401, { error_summary: `${tag}/`, error: { ".tag": tag } });

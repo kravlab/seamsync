@@ -24,10 +24,22 @@ export interface ChoiceSetting {
 	readonly choices: readonly { readonly value: string; readonly words: string }[];
 }
 
+/** Names a failure in the code. */
+export type FailureId =
+	| "no-network"
+	| "lost-response"
+	| "slow-response"
+	| "refused-write"
+	| "rate-limit"
+	| "server-error"
+	| "expired-access-token"
+	| "reset-change-cursor"
+	| "revoked-login";
+
 /** A failure as the failures page shows it. */
 export interface Failure {
 	/** Names it in the page's form. */
-	readonly id: string;
+	readonly id: FailureId;
 	readonly name: string;
 	/** One sentence on what it does. */
 	readonly effect: string;
@@ -143,7 +155,7 @@ export const UNDISTURBED: Fate = { kind: "serve", loseResponse: false, delayMs: 
 /** Which failures of a fake Dropbox are on; none when made. */
 export class Failures {
 	/** What each failure that is on was turned on with, by id. */
-	private readonly on = new Map<string, string>();
+	private readonly on = new Map<FailureId, string>();
 
 	/** @param dropbox plays the failures that are its own answers */
 	constructor(private readonly dropbox: FakeDropbox) {}
@@ -165,7 +177,7 @@ export class Failures {
 		const wrong = kind.setting && wrongValue(kind.setting, value);
 		if (wrong !== undefined) return wrong;
 		const on = kind.setting ? value : "";
-		this.on.set(id, on);
+		this.on.set(kind.id, on);
 		kind.apply?.(this.dropbox, on);
 		return undefined;
 	}
@@ -174,7 +186,7 @@ export class Failures {
 	turnOff(id: string): string | undefined {
 		const kind = kindOf(id);
 		if (!kind) return unknownFailure(id);
-		this.on.delete(id);
+		this.on.delete(kind.id);
 		kind.apply?.(this.dropbox, undefined);
 		return undefined;
 	}

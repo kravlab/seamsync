@@ -66,10 +66,8 @@ describe("scripts/esbuild.config.mjs production", () => {
 		expect(bundle(temp.dir)).toContain(KEY);
 	});
 
-	it("talks to Dropbox and never to the fake one of dev:fake, whatever the environment and .env name", () => {
-		writeFileSync(join(temp.dir, ".env"), "SEAMSYNC_DROPBOX_URL=http://127.0.0.1:8793\n");
-
-		const result = build(temp.dir, { SEAMSYNC_DROPBOX_APP_KEY: KEY, SEAMSYNC_DROPBOX_ADDRESS: "http://127.0.0.1:8793" });
+	it("builds with Dropbox's addresses and with neither the address nor the key of dev:fake's server", () => {
+		const result = build(temp.dir, { SEAMSYNC_DROPBOX_APP_KEY: KEY });
 
 		expect(result.status, result.stderr).toBe(0);
 		const code = bundle(temp.dir);

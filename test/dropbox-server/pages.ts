@@ -1,6 +1,6 @@
 /** Which page of the server a browser gets, and what the forms on them do. */
-import { dropboxUrl } from "./addresses";
-import { failed, type Given } from "./exchange";
+import { AUTHORIZE_PAGE, dropboxUrl } from "./addresses";
+import { errorAnswer, type ServerAnswer } from "./exchange";
 import type { Failures } from "./failures";
 import { failuresPage } from "./failures-page";
 import { html, page, type Html } from "./html";
@@ -19,25 +19,29 @@ export interface PageRequest {
 /** A page: what it shows, and what its form does. */
 interface PageRoute {
 	/** The answer to a browser that goes to the page. */
-	show(): Given;
+	show(): ServerAnswer;
 	/** Does what `form` asks, and gives what the browser sees next. */
-	submit(form: URLSearchParams): Promise<Given>;
+	submit(form: URLSearchParams): Promise<ServerAnswer>;
 }
 
 /** The answer to a request for a page. Rejects if the disk refuses what a form asks. */
-export async function answerPage({ method, target, form }: PageRequest, store: DropboxStore, failures: Failures): Promise<Given> {
+export async function answerPage(
+	{ method, target, form }: PageRequest,
+	store: DropboxStore,
+	failures: Failures,
+): Promise<ServerAnswer> {
 	const route = routeOf(target, store, failures);
-	if (!route) return failed(404, "no such page");
+	if (!route) return errorAnswer(404, "no such page");
 	if (method === "GET") return route.show();
 	if (method === "POST") return route.submit(form);
-	return failed(405, "a page takes GET and POST", { Allow: "GET, POST" });
+	return errorAnswer(405, "a page takes GET and POST", { Allow: "GET, POST" });
 }
 
 /** The page at `target`, if there is one. */
 function routeOf(target: string, store: DropboxStore, failures: Failures): PageRoute | undefined {
 	if (target.split("?")[0] === "/") return failuresRoute(store, failures);
 	const url = dropboxUrl(target);
-	if (url?.split("?")[0] === "https://www.dropbox.com/oauth2/authorize") return loginRoute(url, store);
+	if (url?.split("?")[0] === AUTHORIZE_PAGE) return loginRoute(url, store);
 	return undefined;
 }
 
@@ -83,11 +87,11 @@ function loginRoute(authorizeUrl: string, store: DropboxStore): PageRoute {
 }
 
 /** An answer that says why the server does not do what a form asks. */
-function refused(reason: string): Given {
+function refused(reason: string): ServerAnswer {
 	return shown(400, page("Fake Dropbox: refused", html`<p>${reason}</p>`));
 }
 
 /** An answer that shows `page`. */
-function shown(status: number, { markup }: Html): Given {
+function shown(status: number, { markup }: Html): ServerAnswer {
 	return { status, headers: { "Content-Type": "text/html; charset=utf-8" }, body: markup };
 }

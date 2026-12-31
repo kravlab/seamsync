@@ -40,6 +40,17 @@ export function parseBody(request: HttpRequest): unknown {
 }
 
 /**
+ * The `Dropbox-API-Arg` header of a content route, empty when there is
+ * none, or the 400 for one that is not ASCII.
+ */
+export function apiArgHeader(request: HttpRequest): { readonly header: string } | { readonly response: HttpResponse } {
+	const header = request.headers?.["Dropbox-API-Arg"] ?? "";
+	// HTTP headers carry only ASCII; the real service mangles anything else.
+	if (/[^\x20-\x7e]/.test(header)) return { response: status(400, "Dropbox-API-Arg is not ASCII") };
+	return { header };
+}
+
+/**
  * The argument of a content-upload route, from its ASCII-only
  * `Dropbox-API-Arg` header, and its octet-stream body; or the 400 the
  * service answers to a request without them.
@@ -47,12 +58,11 @@ export function parseBody(request: HttpRequest): unknown {
 export function contentArg<Arg>(
 	request: HttpRequest,
 ): { readonly arg: Arg; readonly body: ArrayBuffer } | { readonly response: HttpResponse } {
-	const header = request.headers?.["Dropbox-API-Arg"] ?? "";
-	// HTTP headers carry only ASCII; the real service mangles anything else.
-	if (/[^\x20-\x7e]/.test(header)) return { response: status(400, "Dropbox-API-Arg is not ASCII") };
+	const argument = apiArgHeader(request);
+	if ("response" in argument) return argument;
 	const { body } = request;
 	if (request.contentType !== "application/octet-stream" || !isArrayBuffer(body)) {
 		return { response: status(400, "expected an application/octet-stream body") };
 	}
-	return { arg: JSON.parse(header) as Arg, body };
+	return { arg: JSON.parse(argument.header) as Arg, body };
 }

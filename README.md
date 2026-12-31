@@ -254,14 +254,14 @@ files only.
 **The files** are in `.e2e/fake-dropbox/accounts/<account>/`, as ordinary
 files and folders. What you add, change or delete there counts as a change
 by another device, also while the server is stopped; a rename counts as a
-deletion and an addition. Logins, revisions and the change feed are in
-`.e2e/fake-dropbox/state.json`, so everything goes on after a restart. To
-start over, stop the server and delete `.e2e/fake-dropbox/`.
+deletion and an addition, unless only the case changes. Ignored are links
+and, of names that differ only in case, all but one; they move with their
+folder or are deleted with it. Logins, revisions and the change feed are
+in `.e2e/fake-dropbox/state.json`, so everything goes on after a restart.
+To start over, stop the server and delete `.e2e/fake-dropbox/`.
 
 **The failures page** is the address the command prints. It says what each
-failure does and turns it on and off while Obsidian runs: no network, lost
-response, slow response, refused write, rate limit, server error, expired
-access token, reset change cursor and revoked login. All start off.
+failure does and turns it on and off while Obsidian runs. All start off.
 
 **On a phone** in the same network, build with the computer's address, for
 example `pnpm dev:fake --host 192.0.2.7`, and copy the three files of

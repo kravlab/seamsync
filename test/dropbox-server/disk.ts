@@ -11,6 +11,7 @@ import {
 	type BigIntStats,
 } from "node:fs";
 import { dirname, join, sep } from "node:path";
+import { nameOf } from "../../src/engine/paths";
 import type { FakeDropboxAccount } from "../fakes/fake-dropbox-account";
 
 /** A regular file or a folder found on disk. */
@@ -110,14 +111,4 @@ export function writeWhole(writingFolder: string, target: string, data: ArrayBuf
 		rmSync(unfinished, { recursive: true, force: true });
 		throw error;
 	}
-}
-
-/** The last name of `path`, an entry's path in an account. */
-export function nameOf(path: string): string {
-	return path.slice(path.lastIndexOf("/") + 1);
-}
-
-/** The path of the folder `path` is in, "" for the account's own. */
-export function parentOf(path: string): string {
-	return path.slice(0, path.lastIndexOf("/"));
 }

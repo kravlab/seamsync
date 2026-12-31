@@ -47,7 +47,7 @@ function bodyOf(contentType: string | undefined, body: ArrayBuffer): string | Ar
 }
 
 /** What to answer a request with. */
-export interface Given {
+export interface ServerAnswer {
 	readonly status: number;
 	readonly headers: Readonly<Record<string, string>>;
 	/** The body's bytes, or its text, sent as UTF-8. */
@@ -55,12 +55,12 @@ export interface Given {
 }
 
 /** The fake Dropbox's answer, to be given byte for byte. */
-export function given({ status, headers, arrayBuffer }: HttpResponse): Given {
+export function dropboxAnswer({ status, headers, arrayBuffer }: HttpResponse): ServerAnswer {
 	return { status, headers, body: arrayBuffer };
 }
 
 /** An answer of the server's own that says in one line why the request got no other. */
-export function failed(status: number, reason: string, headers: Readonly<Record<string, string>> = {}): Given {
+export function errorAnswer(status: number, reason: string, headers: Readonly<Record<string, string>> = {}): ServerAnswer {
 	return { status, headers: { ...headers, "Content-Type": "text/plain; charset=utf-8" }, body: reason };
 }
 
@@ -69,7 +69,7 @@ export function failed(status: number, reason: string, headers: Readonly<Record<
  * runs on, silently sends a request again when the connection it reused
  * closes without a response, so a "lost response" would be served twice.
  */
-export function give(outgoing: ServerResponse, { status, headers, body }: Given): void {
+export function sendAnswer(outgoing: ServerResponse, { status, headers, body }: ServerAnswer): void {
 	const bytes = typeof body === "string" ? new TextEncoder().encode(body) : new Uint8Array(body);
 	outgoing.writeHead(status, { ...headers, "Content-Length": bytes.byteLength, Connection: "close" });
 	outgoing.end(bytes);

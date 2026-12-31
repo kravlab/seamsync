@@ -1,3 +1,4 @@
+import { parentOf } from "../../src/engine/paths";
 import { contentHashOf, deletedMetadataOf, metadataOf, type FakeDropboxEntry, type FakeDropboxFile } from "./fake-dropbox-entries";
 import type { FakeDropboxAccountState } from "./fake-dropbox-state";
 
@@ -205,7 +206,7 @@ export class FakeDropboxAccount {
 
 	/** Creates the folders above `path`, as a write to it would. */
 	private putParents(path: string): void {
-		const parent = path.slice(0, path.lastIndexOf("/"));
+		const parent = parentOf(path);
 		if (parent !== "") this.putFolder(parent);
 	}
 

@@ -1,6 +1,7 @@
 import type { HttpRequest, HttpResponse } from "../../src/providers/dropbox/http";
 import type { FakeDropboxAccount } from "./fake-dropbox-account";
-import { routeError, status } from "./fake-dropbox-answers";
+import { pathNotFound, status } from "./fake-dropbox-answers";
+import { apiArgHeader } from "./fake-dropbox-requests";
 
 /**
  * `files/download`: the file's bytes, or `path/not_found` for a path
@@ -12,13 +13,13 @@ import { routeError, status } from "./fake-dropbox-answers";
  * HTTP headers are; the metadata comes back in `Dropbox-API-Result`.
  */
 export function download(account: FakeDropboxAccount, request: HttpRequest): HttpResponse {
-	const header = request.headers?.["Dropbox-API-Arg"] ?? "";
-	if (/[^\x20-\x7e]/.test(header)) return status(400, "Dropbox-API-Arg is not ASCII");
+	const argument = apiArgHeader(request);
+	if ("response" in argument) return argument.response;
 	if (request.body !== undefined) return status(400, "a download has no body");
-	const { path } = JSON.parse(header) as { path: string };
+	const { path } = JSON.parse(argument.header) as { path: string };
 	const entry = account.read(path);
 	if (entry?.kind !== "file" || !entry.data) {
-		return routeError("path/not_found/", { ".tag": "path", path: { ".tag": "not_found" } });
+		return pathNotFound();
 	}
 	const { data } = entry;
 	const headers = {

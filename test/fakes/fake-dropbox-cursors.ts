@@ -1,6 +1,6 @@
 import type { HttpResponse } from "../../src/providers/dropbox/http";
 import type { FakeDropboxAccount } from "./fake-dropbox-account";
-import { json, routeError } from "./fake-dropbox-answers";
+import { json, pathNotFound, routeError } from "./fake-dropbox-answers";
 import type { FakeDropboxNumbers } from "./fake-dropbox-numbers";
 import type { FakeDropboxCursorState } from "./fake-dropbox-state";
 
@@ -43,7 +43,7 @@ export class FakeDropboxCursors {
 	/** `files/list_folder`: the first page of a folder's entries. */
 	listFolder(account: FakeDropboxAccount, arg: { path: string; recursive?: boolean }): HttpResponse {
 		if (arg.path !== "" && account.get(arg.path)?.kind !== "folder") {
-			return routeError("path/not_found/", { ".tag": "path", path: { ".tag": "not_found" } });
+			return pathNotFound();
 		}
 		const recursive = arg.recursive ?? false;
 		const end = { account, path: arg.path, recursive, position: account.changePosition() };

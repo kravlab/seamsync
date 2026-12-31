@@ -25,10 +25,7 @@ describe("a request for Dropbox's API", () => {
 		const server = await TestServer.start();
 		const secret = await server.logIn("anna");
 
-		const token = await send("POST", `${server.address}/api/oauth2/token`, {
-			headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
-			body: `grant_type=refresh_token&client_id=test-app-key&refresh_token=${secret}`,
-		});
+		const token = await server.refreshToken(secret, "application/x-www-form-urlencoded; charset=UTF-8");
 		expect(token.status).toBe(200);
 		const account = await send("POST", `${server.address}/api/2/users/get_current_account`, {
 			headers: {
@@ -56,10 +53,7 @@ describe("a request for Dropbox's API", () => {
 		const secret = await server.logIn();
 		breakStateFile(server.folder);
 
-		const answer = await send("POST", `${server.address}/api/oauth2/token`, {
-			headers: { "Content-Type": "application/x-www-form-urlencoded" },
-			body: `grant_type=refresh_token&client_id=test-app-key&refresh_token=${secret}`,
-		});
+		const answer = await server.refreshToken(secret);
 
 		expect(answer.status).toBe(500);
 		expect(answer.text).toBe("the fake Dropbox failed; its log says why");

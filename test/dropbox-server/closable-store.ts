@@ -1,4 +1,5 @@
 /** A store that can stop: what a server needs to end without cutting off a write to the disk. */
+import { serialQueue } from "./serial-queue";
 import type { DropboxStore } from "./store";
 
 /** A store that serves until it is closed. */
@@ -13,17 +14,14 @@ export interface ClosableStore extends DropboxStore {
 /** Makes `store` closable; nothing else may ask it from then on. */
 export function closable(store: DropboxStore): ClosableStore {
 	let closed = false;
-	/** Settles once every task given to `inTurn` so far is done, failed or not. */
-	let idle: Promise<unknown> = Promise.resolve();
-	/** Runs `task` after those before it. The store has a queue of its own, but what waits in that one can no longer be stopped. */
-	const inTurn = <T>(task: () => Promise<T>): Promise<T> => {
-		const done = idle.then(() => {
+	/** The store has a queue of its own, but what waits in that one can no longer be stopped: it waits here instead. */
+	const queue = serialQueue();
+	/** Runs `task` after those before it, unless the store is closed by then. */
+	const inTurn = <T>(task: () => Promise<T>): Promise<T> =>
+		queue.inTurn(() => {
 			if (closed) throw new Error("not served: the server is closing");
 			return task();
 		});
-		idle = done.catch(() => undefined);
-		return done;
-	};
 	return {
 		dropbox: store.dropbox,
 		accounts: store.accounts,
@@ -31,7 +29,7 @@ export function closable(store: DropboxStore): ClosableStore {
 		approve: (authorizeUrl, accountId) => inTurn(() => store.approve(authorizeUrl, accountId)),
 		close: async () => {
 			closed = true;
-			await idle;
+			await queue.idle();
 		},
 	};
 }

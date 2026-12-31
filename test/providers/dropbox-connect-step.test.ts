@@ -7,19 +7,13 @@ import { bytes, text } from "../support/bytes";
 import { rejection } from "../support/assertions";
 import { expectFailure } from "../support/provider-failure";
 import { FakeDropbox } from "../fakes/fake-dropbox";
-import type { FakeDropboxAccount } from "../fakes/fake-dropbox-account";
 import { json, routeError, status } from "../fakes/fake-dropbox-answers";
 import { ACCESS_TOKEN_SECONDS } from "../fakes/fake-dropbox-logins";
 import { ManualClock } from "../fakes/manual-clock";
 import { testDropboxOptions } from "../support/dropbox-remote";
 
 /** A Dropbox service with one account, and the connect step on it, sharing one clock. */
-function setUp(): {
-	dropbox: FakeDropbox;
-	account: FakeDropboxAccount;
-	clock: ManualClock;
-	connectStep: ReturnType<typeof createDropboxConnectStep>;
-} {
+function setUp() {
 	const clock = new ManualClock();
 	const dropbox = new FakeDropbox("test-app-key", clock);
 	const account = dropbox.addAccount("dbid:account-1");

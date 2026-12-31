@@ -16,6 +16,9 @@ import { PLUGIN_LOAD_TIMEOUT_MS } from "./timeouts";
 /** The plugin's texts as the tests' Obsidian, set to English, shows them. */
 const strings = selectStrings("en");
 
+/** The app key the test build carries (test/vitest.config.mjs), which the fake Dropbox expects. */
+export const APP_KEY = "test-app-key";
+
 /**
  * How long a test waits for the plugin to get somewhere: a whole sync over
  * the fake service included. It stays below the budget of a device test

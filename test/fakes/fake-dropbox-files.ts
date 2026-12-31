@@ -6,13 +6,13 @@
  */
 import type { HttpResponse } from "../../src/providers/dropbox/http";
 import type { FakeDropboxAccount } from "./fake-dropbox-account";
-import { conflict, json, routeError, writeErrorAnswer } from "./fake-dropbox-answers";
+import { conflict, json, pathNotFound, routeError, writeErrorAnswer } from "./fake-dropbox-answers";
 import { refusedTarget } from "./fake-dropbox-write-errors";
 
 /** `files/get_metadata`: an entry's metadata, or `path/not_found`. */
 export function getMetadata(account: FakeDropboxAccount, arg: { path: string }): HttpResponse {
 	const entry = account.read(arg.path);
-	if (!entry) return routeError("path/not_found/", { ".tag": "path", path: { ".tag": "not_found" } });
+	if (!entry) return pathNotFound();
 	return json(200, account.metadataOf(entry));
 }
 

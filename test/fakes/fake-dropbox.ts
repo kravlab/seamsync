@@ -124,6 +124,7 @@ export class FakeDropbox {
 				FakeDropboxAccount.restore(kept, (path) => contentOf(accountId, path)),
 			);
 		}
+		/** The restored account with the id `accountId`; fails if there is none. */
 		const accountOf = (accountId: string): FakeDropboxAccount => {
 			const account = this.accounts.get(accountId);
 			if (!account) throw new Error(`the state of the fake Dropbox lacks its account ${accountId}`);

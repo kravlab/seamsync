@@ -1,26 +1,18 @@
 import { expect, onTestFinished } from "vitest";
 import type { Provider } from "../../src/engine/provider";
-import { DEFAULT_REQUEST_LIMIT } from "../../src/engine/request-limit";
-import { DEFAULT_SYNC_WAITS } from "../../src/engine/sync-waits";
 import { createDropboxConnectStep } from "../../src/providers/dropbox/connect-step";
 import type { DropboxOptions } from "../../src/providers/dropbox/options";
 import { ManualClock } from "../fakes/manual-clock";
-import { ManualScheduler } from "../fakes/manual-scheduler";
 import { makeTempDir } from "../scripts/support";
-import { testRequestLimit } from "../support/dropbox-remote";
+import { testDeviceOptions, testTransfers } from "../support/dropbox-remote";
 import { serverUrl } from "./addresses";
 import { Page } from "./browser";
-import { deviceHttp } from "./http-client";
+import { deviceHttp, send, type Answer } from "./http-client";
 import { startDropboxServer, type DropboxServer, type DropboxServerOptions } from "./server";
+import { ACCOUNTS } from "./support";
 
 /** What a test may start its server with; the rest is the same for every test. */
 export type TestServerOptions = Partial<Pick<DropboxServerOptions, "host" | "port" | "folder" | "accounts">>;
-
-/** The accounts of a server unless a test names others. */
-const ACCOUNTS = [
-	{ id: "dbid:anna", name: "anna" },
-	{ id: "dbid:boris", name: "boris" },
-];
 
 /** A fake Dropbox server on a free port, with a store in a temporary folder unless given another; stopped when the test ends. */
 export class TestServer {
@@ -94,17 +86,17 @@ export class TestServer {
 		expect(page.buttons).toContain(`Turn on: ${name}`);
 	}
 
-	/** What a device builds its Provider and connect step from,sending every request to this server. */
+	/** What a device builds its Provider and connect step from, sending every request to this server. */
 	device(limitBytes?: number): DropboxOptions {
-		const limit = limitBytes === undefined ? DEFAULT_REQUEST_LIMIT : testRequestLimit(limitBytes);
-		return {
-			appKey: "test-app-key",
-			http: this.http.send,
-			clock: this.clock,
-			transfers: { requestLimit: () => limit, wait: () => Promise.resolve() },
-			scheduler: new ManualScheduler(this.clock),
-			requestTimeout: () => DEFAULT_SYNC_WAITS.requestTimeout,
-		};
+		return testDeviceOptions(this.http.send, this.clock, { transfers: testTransfers(limitBytes) });
+	}
+
+	/** The answer to a refresh of the login `secret`, whose request names `contentType`. */
+	refreshToken(secret: string, contentType = "application/x-www-form-urlencoded"): Promise<Answer> {
+		return send("POST", `${this.address}/api/oauth2/token`, {
+			headers: { "Content-Type": contentType },
+			body: `grant_type=refresh_token&client_id=test-app-key&refresh_token=${secret}`,
+		});
 	}
 
 	/** Starts the server on the folder. */
