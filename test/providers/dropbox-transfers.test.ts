@@ -4,7 +4,7 @@ import { createDropboxConnector } from "../../src/providers/dropbox/provider";
 import { FakeDropbox, LOSE_RESPONSE, json, routeError, status } from "../fakes/fake-dropbox";
 import { ManualClock } from "../fakes/manual-clock";
 import { bytes, patterned } from "../support/bytes";
-import { openDropboxRemote, testRequestLimit, type DropboxRemote } from "../support/dropbox-remote";
+import { openDropboxRemote, testDropboxOptions, testRequestLimit, type DropboxRemote } from "../support/dropbox-remote";
 import { expectFailure } from "../support/provider-failure";
 import { readText, readBytes } from "../support/provider-read";
 
@@ -266,16 +266,13 @@ describe("Dropbox per-request limit setting", () => {
 		const account = dropbox.addAccount("dbid:account-1");
 		account.putFolder("/My vault");
 		let limit = LIMIT;
-		const connector = createDropboxConnector({
-			appKey: "test-app-key",
-			http: dropbox.requestUrl,
-			clock,
-			transfers: { requestLimit: () => testRequestLimit(limit), wait: () => Promise.resolve() },
-		});
+		const transfers = { requestLimit: () => testRequestLimit(limit), wait: () => Promise.resolve() };
+		const connector = createDropboxConnector(testDropboxOptions(dropbox, clock, { transfers }));
 		const connection = { accountId: account.accountId, remoteRoot: "/My vault", device: { id: "laptop-id", name: "Laptop" } };
-		const before = await connector.open(connection, dropbox.issueRefreshToken(account));
+		const { signal } = new AbortController();
+		const before = await connector.open(connection, dropbox.issueRefreshToken(account), signal);
 		limit = 2 * LIMIT;
-		const after = await connector.open(connection, dropbox.issueRefreshToken(account));
+		const after = await connector.open(connection, dropbox.issueRefreshToken(account), signal);
 		const uploadRoutes = (from: number) =>
 			dropbox.requests
 				.slice(from)

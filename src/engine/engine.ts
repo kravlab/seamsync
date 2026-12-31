@@ -2,22 +2,35 @@
  * The sync engine: all sync logic, provider-agnostic, reaching the outside
  * world only through its ports (spec, "Architecture and modules", "Sync
  * triggers and lifecycle"). The shell builds one per device with
- * `createSyncEngine`.
+ * `createSyncEngine`; what it asks of one is in sync-engine.ts. It decides
+ * when a sync runs, waits, is held or is cancelled; runSync (sync-run.ts)
+ * does the sync itself, under a guard of its own (sync-cancel.ts).
  */
+import {
+	cancellableConflictStore,
+	cancellableDeviceStore,
+	cancellableProvider,
+	cancellableUi,
+	cancellableVault,
+} from "./cancellable-ports";
 import { ConnectionChanged, boundToEpoch } from "./connection-epoch";
 import { detailField } from "./failure-detail";
-import { withVaultWrites } from "./local-vault";
-import { isWithin, movedAlong } from "./paths";
+import { ownWritesTo } from "./own-writes";
 import type { VaultRename } from "./renames";
-import { providerSecretId, type DeviceStore, type EnginePorts, type Scheduler } from "./ports";
+import { providerSecretId, type Connection, type EnginePorts } from "./ports";
 import { ProviderError, isSyncable } from "./provider";
+import { pauseForReconnect } from "./reconnect-pause";
 import { beginFirstSync, updateDeviceRecord } from "./first-sync";
 import { conflictsOf } from "./conflicts";
 import { readRemoteSettings, type RemoteSettings } from "./remote-metadata";
 import { applySettingsChange, sameSettings } from "./settings-change";
 import { statusOf, type SyncFailureCause, type SyncStatus } from "./status";
-import { runSync, type SyncHold } from "./sync-run";
+import { SyncCancelled, createSyncCancel, type SyncCancel } from "./sync-cancel";
+import type { StartedEngine, SyncEngine, SyncSource } from "./sync-engine";
+import { runSync } from "./sync-run";
 import type { SyncSnapshot } from "./sync-snapshot";
+import { heldStatus, type Hold } from "./hold";
+import { timerOn } from "./timer";
 
 /** First backoff wait after a transient failure, in milliseconds. */
 const INITIAL_BACKOFF_MS = 5_000;
@@ -27,86 +40,6 @@ const MAX_BACKOFF_MS = 5 * 60 * 1_000;
 
 /** What a trigger asks for: a sync, or a Full reconcile, which lists the Remote in full. */
 type SyncKind = "sync" | "reconcile";
-
-/**
- * Who asked for a sync: the `user` ("Sync now", "Full reconcile"), or an
- * `automatic` trigger (vault open, the post-edit pause, polling, the app
- * becoming visible or going online). Only the user lifts a hold of the
- * Deletion guard.
- */
-type SyncSource = "user" | "automatic";
-
-/** A started engine, as `start` returns it. */
-interface StartedEngine {
-	/** Unsubscribes from the vault and cancels every timer; the shell calls it when the plugin unloads. */
-	readonly stop: () => void;
-	/** Settles once the Connection's status is shown and, when connected, the vault-open sync has run. */
-	readonly opened: Promise<void>;
-}
-
-/** One device's sync engine. */
-export interface SyncEngine {
-	/**
-	 * Starts the engine once the vault is open (`workspace.onLayoutReady`):
-	 * subscribes at once to vault change hints, for the post-edit pause and
-	 * as rename hints (renames.ts), and schedules periodic polling, then
-	 * shows this device's Connection status and, when connected, the
-	 * conflicts its Sync snapshot records, and runs the vault-open sync.
-	 */
-	start(): StartedEngine;
-	/**
-	 * Syncs this device once, showing Syncing… and then Synced, Offline on
-	 * a `transient` failure, or Sync failed on another provider failure or
-	 * a provider that cannot be synced (`isSyncable`). A device without a
-	 * Connection only shows Not connected.
-	 *
-	 * An `auth` failure, or a Connection without its secret, pauses sync on
-	 * this device until the user logs in again: the pause is stored with
-	 * the Connection, told once with a notice, and every sync meanwhile
-	 * only shows Reconnect needed, reaching nothing. Any triggers that fire while a
-	 * sync is running collapse into one follow-up sync immediately after it
-	 * finishes. Errors that are not provider failures are bugs: the status
-	 * shows Sync failed and the error is thrown.
-	 *
-	 * When the Deletion guard's prompt was closed without an answer, sync
-	 * is held: it shows Deletions waiting for you and does nothing more
-	 * until a sync from the `user` ("Sync now", the default `source`),
-	 * which asks again. The hold lives in memory only, and ends with the
-	 * Connection: after Disconnect (the Connection epoch), the next sync
-	 * asks afresh. A settings change waiting on this device is brought to
-	 * the Remote first (`changeSettings`); its collision prompt, closed
-	 * without an answer, holds sync the same way, showing the settings
-	 * collision.
-	 */
-	sync(source?: SyncSource): Promise<void>;
-	/**
-	 * Syncs this device once, listing the Remote in full instead of using
-	 * its change feed ("Full reconcile").
-	 */
-	reconcile(): Promise<void>;
-	/**
-	 * "Restore local" of a configuration conflict: asks for a sync from the
-	 * user that, before it lists anything, writes the kept version `id`
-	 * back over its configuration file, creating its folders where missing,
-	 * and takes it off the list; the sync then uploads it as an edit made
-	 * here and shows the list left. Applied inside the sync, the restore
-	 * never overlaps one under way: it waits for the next. An id no longer
-	 * kept does nothing; one asked for while sync cannot run waits, in
-	 * memory, for the next sync that does.
-	 */
-	restoreConfiguration(id: string): Promise<void>;
-	/**
-	 * "Apply to all devices": asks for a sync from the user that brings the
-	 * shared Remote settings to `wanted`, edited from `base`, the settings
-	 * the user saw, on the Remote (settings-change.ts). Only what differs
-	 * from `base` is this device's change, so a setting another device
-	 * changed since stays. The change is stored on this device first, so it
-	 * outlives a restart and a sync that cannot run. Edited from the change
-	 * still waiting, it joins that one, keeping the settings it was made
-	 * from.
-	 */
-	changeSettings(base: RemoteSettings, wanted: RemoteSettings): Promise<void>;
-}
 
 /** A sync under way and what follows it. */
 interface Run {
@@ -121,52 +54,8 @@ interface Run {
 	listing: boolean;
 	/** The sync to run after this one, a Full reconcile if any trigger asked for one. */
 	followUp: SyncKind | undefined;
-}
-
-/** One pending task at a time on `scheduler`: scheduling again replaces it. */
-interface Timer {
-	/** Runs `task` after `delayMs`, cancelling the task pending, if any. */
-	schedule(delayMs: number, task: () => void): void;
-	/** Cancels the pending task, if any. */
-	cancel(): void;
-}
-
-/** A Timer over `scheduler` that schedules nothing once `isStopped` says so. */
-function timerOn(scheduler: Scheduler, isStopped: () => boolean): Timer {
-	let cancelPending: (() => void) | undefined;
-	return {
-		schedule(delayMs, task) {
-			cancelPending?.();
-			cancelPending = undefined;
-			if (isStopped()) return;
-			cancelPending = scheduler.schedule(delayMs, () => {
-				cancelPending = undefined;
-				task();
-			});
-		},
-		cancel() {
-			cancelPending?.();
-			cancelPending = undefined;
-		},
-	};
-}
-
-/**
- * What holds sync until the user asks for one: a prompt of the sync itself
- * (`SyncHold`), or the collision prompt of a settings change, closed.
- */
-type Hold = SyncHold | "settingsCollision";
-
-/** The status shown while sync is held by `hold`. */
-function heldStatus(hold: Hold): SyncStatus {
-	switch (hold) {
-		case "deletions":
-			return { state: "deletionsOnHold" };
-		case "firstSync":
-			return { state: "firstSyncWaiting" };
-		case "settingsCollision":
-			return { state: "settingsCollision" };
-	}
+	/** Cancels this sync, while it shows Syncing… or is being cancelled. */
+	cancel: SyncCancel | undefined;
 }
 
 /** Sync failed for `cause`, on `error`, with its detail when it has one to tell. */
@@ -186,6 +75,7 @@ export function createSyncEngine(ports: EnginePorts): SyncEngine {
 		scheduler,
 		ui,
 		schedule,
+		cancelWait,
 		deletionGuard,
 		configurationCategories,
 		pluginDir,
@@ -198,8 +88,8 @@ export function createSyncEngine(ports: EnginePorts): SyncEngine {
 	let running: Run | undefined;
 	/** The Connection epoch the hold and the rename hints belong to; Disconnect moves past it. */
 	let stateEpoch = epoch.current();
-	/** How many of the engine's own vault writes are under way; their change hints are not edits. */
-	let ownWrites = 0;
+	/** The vault writes of the sync started last; their change hints are not edits. */
+	let ownWrites = ownWritesTo(vault);
 	let backoffAttempt = 0;
 	/** What holds sync until the user asks for one, if anything. */
 	let held: Hold | undefined;
@@ -214,45 +104,13 @@ export function createSyncEngine(ports: EnginePorts): SyncEngine {
 	let conflictReports = 0;
 	/** The kept configuration versions the user chose to restore, in order, for the next sync to write back. */
 	const restores: string[] = [];
-	/** The engine's own vault renames under way: the rename events they cause are not the user's. */
-	const ownRenames: VaultRename[] = [];
 	let stopped = false;
 	const isStopped = (): boolean => stopped;
 	const editPause = timerOn(scheduler, isStopped);
 	const poll = timerOn(scheduler, isStopped);
 	const retry = timerOn(scheduler, isStopped);
-
-	/** Runs `work`, one of the engine's own vault writes. */
-	async function ownWrite<T>(work: () => Promise<T>): Promise<T> {
-		ownWrites += 1;
-		try {
-			return await work();
-		} finally {
-			ownWrites -= 1;
-		}
-	}
-
-	/** `vault` with its writes marked as the engine's own, so they do not start the post-edit pause. */
-	const syncVault = withVaultWrites(vault, {
-		write: (path, data) => ownWrite(() => vault.write(path, data)),
-		replace: (path, expected, data) => ownWrite(() => vault.replace(path, expected, data)),
-		createFolder: (path) => ownWrite(() => vault.createFolder(path)),
-		trash: (path) => ownWrite(() => vault.trash(path)),
-		rename: async (from, to) => {
-			const own = { from, to };
-			ownRenames.push(own);
-			try {
-				await ownWrite(() => vault.rename(from, to));
-			} finally {
-				ownRenames.splice(ownRenames.indexOf(own), 1);
-			}
-		},
-	});
-
-	/** Whether the rename of `from` to `to` is one of the engine's own, or inside a folder it renames. */
-	function isOwnRename(from: string, to: string): boolean {
-		return ownRenames.some((own) => isWithin(from, own.from) && to === movedAlong(from, own.from, own.to));
-	}
+	/** Ends the Cancel wait of the sync being cancelled. */
+	const abandonment = timerOn(scheduler, isStopped);
 
 	/**
 	 * Shows the conflicts `snapshot` records, the stored Sync snapshot when
@@ -294,55 +152,17 @@ export function createSyncEngine(ports: EnginePorts): SyncEngine {
 	}
 
 	/**
-	 * Pauses sync until the user logs in again, after the provider refused
-	 * the secret `refused`, or none was stored (null): stores the pause with
-	 * the Connection in `store`, tells the user once, and shows Reconnect
-	 * needed. A secret replaced meanwhile, by a login during this sync, is
-	 * not the one refused, so `run` syncs again with it instead, and a pause
-	 * stored while that login ran is lifted again, since the login could not
-	 * see it to clear it; a Connection gone meanwhile, by a disconnect, only
-	 * has its status shown.
-	 */
-	async function pauseForReconnect(run: Run, refused: string | null, store: DeviceStore): Promise<void> {
-		const loggedInAgain = (): boolean => secretStore.getSecret(providerSecretId(providers.providerId)) !== refused;
-		const connection = await store.loadConnection();
-		if (connection === null) {
-			ui.showStatus(statusOf(connection));
-			return;
-		}
-		if (loggedInAgain()) {
-			run.followUp ??= "sync";
-			return;
-		}
-		if (connection.reconnectNeeded !== true) {
-			await store.saveConnection({ ...connection, reconnectNeeded: true });
-			if (loggedInAgain()) {
-				const current = await store.loadConnection();
-				if (current !== null) await store.saveConnection({ ...current, reconnectNeeded: false });
-				run.followUp ??= "sync";
-				return;
-			}
-			ui.showNotice({ kind: "reconnectNeeded" });
-		}
-		ui.showStatus({ state: "reconnectNeeded" });
-	}
-
-	/**
-	 * One sync of `run`, from reading the Connection to the final status.
-	 * It belongs to the Connection epoch it starts in: its writes to this
-	 * device's state go through a store bound to that epoch, and the epoch
-	 * is checked after each wait that ends in something shown and after each
-	 * prompt answered. Once Disconnect has moved past it, the sync ends
-	 * showing nothing more (no status, list or notice), since Disconnect
-	 * set what to show; a bug is still thrown.
+	 * One sync of `run`, from reading the Connection to the final status. It
+	 * belongs to the Connection epoch it starts in. Once it shows Syncing…
+	 * it runs under a cancel of its own; however a cancelled sync ends, the
+	 * engine then holds sync until the user asks for one, unless Disconnect
+	 * ended the Connection meanwhile and with it everything that belongs to
+	 * it.
 	 */
 	async function syncOnce(run: Run): Promise<void> {
 		forgetDisconnected();
 		const runEpoch = epoch.current();
-		const store = boundToEpoch(deviceStore, epoch, runEpoch);
-		/** Whether the epoch is still the one this sync started in. */
-		const inRunEpoch = (): boolean => epoch.isCurrent(runEpoch);
-		const connection = await store.loadConnection();
+		const connection = await deviceStore.loadConnection();
 		if (connection === null) {
 			ui.showStatus({ state: "notConnected" });
 			return;
@@ -355,41 +175,80 @@ export function createSyncEngine(ports: EnginePorts): SyncEngine {
 			ui.showStatus(heldStatus(held));
 			return;
 		}
+		const cancel = createSyncCancel(reportError);
+		run.cancel = cancel;
+		ui.showStatus({ state: "syncing" });
+		try {
+			await cancel.settled(syncConnected(run, connection, cancel, runEpoch));
+		} finally {
+			run.cancel = undefined;
+			abandonment.cancel();
+			if (cancel.requested.aborted && epoch.isCurrent(runEpoch)) {
+				held = "cancelled";
+				run.followUp = undefined;
+				ui.showStatus(heldStatus(held));
+			}
+		}
+	}
+
+	/**
+	 * The sync of `run` over `connection`, from logging in to the final
+	 * status. Its ports go through `cancel` (cancellable-ports.ts), and its
+	 * writes to this device's state through a store bound to `runEpoch`, the
+	 * Connection epoch it started in; both are checked after each wait that
+	 * ends in something kept in memory and after each prompt answered. Once
+	 * it is cancelled, or Disconnect has moved past the epoch, it ends
+	 * showing nothing more, since the cancel or Disconnect sets what to
+	 * show; a bug is still thrown.
+	 */
+	async function syncConnected(run: Run, connection: Connection, cancel: SyncCancel, runEpoch: number): Promise<void> {
+		/** Whether the epoch is still the one this sync started in. */
+		const inRunEpoch = (): boolean => epoch.isCurrent(runEpoch);
+		/** Throws once Disconnect or the cancel ended this sync. */
+		const check = (): void => {
+			if (!inRunEpoch()) throw new ConnectionChanged();
+			cancel.check();
+		};
+		const store = cancellableDeviceStore(boundToEpoch(deviceStore, epoch, runEpoch), cancel);
+		const syncUi = cancellableUi(ui, cancel);
+		/** Pauses sync until the user logs in again, after the login with `refused`: one step, finished once begun. */
+		const pauseFor = async (refused: string | null): Promise<void> => {
+			const reconnect = { deviceStore: store, secretStore, providerId: providers.providerId, ui: syncUi };
+			if (await cancel.whole(() => pauseForReconnect(refused, reconnect))) run.followUp ??= "sync";
+		};
+		ownWrites = ownWritesTo(vault);
 		const userRequestsBefore = userRequests;
 		// Renames reported from now on are for the next sync.
 		const hints = [...renameHints];
-		ui.showStatus({ state: "syncing" });
 		/** The secret this sync logs in with, for telling a refused login from one replaced meanwhile. */
 		let secret: string | null = null;
 		try {
-			secret = secretStore.getSecret(providerSecretId(providers.providerId));
-			if (secret === null) {
-				// A Connection without its secret cannot reach the Remote; only a new login restores it.
-				await pauseForReconnect(run, secret, store);
-				return;
-			}
-			const provider = await providers.open(connection, secret);
+			const login = secretStore.getSecret(providerSecretId(providers.providerId));
+			secret = login;
+			// A Connection without its secret cannot reach the Remote; only a new login restores it.
+			if (login === null) return await pauseFor(login);
+			const provider = cancellableProvider(await cancel.call(() => providers.open(connection, login, cancel.abandoned)), cancel);
 			if (!isSyncable(provider)) {
-				ui.showStatus({ state: "syncFailed", cause: "unsupportedProvider" });
+				syncUi.showStatus({ state: "syncFailed", cause: "unsupportedProvider" });
 				return;
 			}
 			// Shared settings this device cannot read could classify files differently from other devices.
 			const stored = await readRemoteSettings(provider);
 			if (stored === null) {
-				ui.showStatus({ state: "syncFailed", cause: "unreadableSettings" });
+				syncUi.showStatus({ state: "syncFailed", cause: "unreadableSettings" });
 				return;
 			}
 			run.listing = true;
 			// A settings change asked for from now on is for the follow-up sync.
-			const applied = await applySettingsChange(provider, store, ui, stored, inRunEpoch);
+			const applied = await applySettingsChange(provider, store, syncUi, stored, check);
 			if (applied.kind === "unreadable") {
-				ui.showStatus({ state: "syncFailed", cause: "unreadableSettings" });
+				syncUi.showStatus({ state: "syncFailed", cause: "unreadableSettings" });
 				return;
 			}
 			if (applied.kind === "held") {
 				// A sync the user asked for meanwhile runs next and asks again.
 				if (userRequests === userRequestsBefore) held = "settingsCollision";
-				ui.showStatus(heldStatus("settingsCollision"));
+				syncUi.showStatus(heldStatus("settingsCollision"));
 				return;
 			}
 			const { settings } = applied;
@@ -398,70 +257,61 @@ export function createSyncEngine(ports: EnginePorts): SyncEngine {
 			const isFirstSync = !(await store.hasSnapshot());
 			const result = await runSync({
 				provider,
-				vault: syncVault,
+				vault: cancellableVault(ownWrites.vault, cancel),
 				deviceStore: store,
-				configurationConflicts,
+				configurationConflicts: cancellableConflictStore(configurationConflicts, cancel),
 				settings,
 				device: connection.device,
 				clock,
-				ui,
+				ui: syncUi,
 				reconcile: run.kind === "reconcile",
 				editPauseMs: schedule().editPause.ms,
 				guard: deletionGuard(),
 				configuration: { layout: { configDir: vault.configDir, pluginDir, pluginId }, categories: configurationCategories() },
 				renameHints: hints,
 				restores: restoring,
-				inRunEpoch,
+				steps: { each: cancel.each, check },
 				...(isFirstSync ? { firstSync: { begin: () => beginFirstSync(store, provider, newDeviceId, clock) } } : {}),
 			});
-			if (!inRunEpoch()) return;
+			check();
 			backoffAttempt = 0;
 			restores.splice(0, restoring.length);
-			ui.showSkipped(result.skipped);
-			await showConflicts(result.snapshot, inRunEpoch);
-			if (!inRunEpoch()) return;
+			syncUi.showSkipped(result.skipped);
+			await cancel.call(() => showConflicts(result.snapshot, () => inRunEpoch() && !cancel.abandoned.aborted));
+			check();
 			if (result.held !== undefined) {
 				// A sync the user asked for meanwhile runs next and asks again.
 				if (userRequests === userRequestsBefore) held = result.held;
-				ui.showStatus(heldStatus(result.held));
+				syncUi.showStatus(heldStatus(result.held));
 				return;
 			}
 			if (result.firstSync !== undefined) {
 				await store.markSnapshotComplete();
-				ui.showNotice({ kind: "firstSyncDone", ...result.firstSync });
+				syncUi.showNotice({ kind: "firstSyncDone", ...result.firstSync });
 			}
 			await updateDeviceRecord(store, provider);
-			if (!inRunEpoch()) return;
+			check();
 			renameHints.splice(0, hints.length);
-			ui.showStatus({ state: "synced" });
+			syncUi.showStatus({ state: "synced" });
 			if (result.nextPostEditPauseMs !== undefined) {
 				editPause.schedule(result.nextPostEditPauseMs, () => syncOnItsOwn());
 			}
 		} catch (error) {
-			// The Connection was disconnected meanwhile: Disconnect showed the status, a bug is still thrown.
-			if (error instanceof ConnectionChanged) return;
-			if (!inRunEpoch() && error instanceof ProviderError) return;
+			if (error instanceof ConnectionChanged || error instanceof SyncCancelled) throw error;
 			if (!(error instanceof ProviderError)) {
-				if (inRunEpoch()) ui.showStatus(failedOn("bug", error));
+				if (inRunEpoch()) syncUi.showStatus(failedOn("bug", error));
 				throw error;
 			}
-			if (error.failure.category === "auth") {
-				try {
-					await pauseForReconnect(run, secret, store);
-				} catch (pauseError) {
-					// Disconnected while pausing: nothing is left to pause.
-					if (!(pauseError instanceof ConnectionChanged)) throw pauseError;
-				}
-				return;
-			}
+			check();
+			if (error.failure.category === "auth") return pauseFor(secret);
 			if (error.failure.category === "transient") {
-				ui.showStatus({ state: "offline" });
+				syncUi.showStatus({ state: "offline" });
 				const delayMs = Math.min(MAX_BACKOFF_MS, INITIAL_BACKOFF_MS * 2 ** backoffAttempt);
 				backoffAttempt += 1;
 				retry.schedule(delayMs, () => syncOnItsOwn());
 				return;
 			}
-			ui.showStatus(failedOn(error.failure.category, error));
+			syncUi.showStatus(failedOn(error.failure.category, error));
 			if (error.failure.category === "throttled") {
 				retry.schedule(error.failure.retryAfterMs, () => syncOnItsOwn());
 			}
@@ -481,7 +331,10 @@ export function createSyncEngine(ports: EnginePorts): SyncEngine {
 	 * Starts a sync of `kind`, or joins the one running: before it lists,
 	 * it simply becomes `kind` if that is a reconcile; after, every trigger
 	 * collapses into one follow-up sync, a Full reconcile if any of them
-	 * asked for one. A trigger from the `user` lifts a Deletion guard hold.
+	 * asked for one. A sync of a Connection since disconnected is never
+	 * joined, only followed. A trigger from the `user` lifts the hold; one
+	 * while the sync is being cancelled comes to nothing, since the cancel
+	 * drops the follow-up and sets its own hold.
 	 */
 	function trigger(kind: SyncKind, source: SyncSource = "automatic"): Promise<void> {
 		if (source === "user") {
@@ -491,14 +344,14 @@ export function createSyncEngine(ports: EnginePorts): SyncEngine {
 		retry.cancel();
 		editPause.cancel();
 		if (running !== undefined) {
-			if (!running.listing) {
+			if (!running.listing && epoch.isCurrent(stateEpoch)) {
 				if (kind === "reconcile") running.kind = kind;
 			} else if (running.followUp !== "reconcile") {
 				running.followUp = kind;
 			}
 			return running.done;
 		}
-		const run: Run = { done: Promise.resolve(), kind, listing: false, followUp: undefined };
+		const run: Run = { done: Promise.resolve(), kind, listing: false, followUp: undefined, cancel: undefined };
 		running = run;
 		run.done = (async () => {
 			try {
@@ -520,10 +373,10 @@ export function createSyncEngine(ports: EnginePorts): SyncEngine {
 		start(): StartedEngine {
 			stopped = false;
 			const unsubscribeVault = vault.onChange((hint) => {
-				if (hint.kind === "renamed" && !isOwnRename(hint.oldPath, hint.path)) {
+				if (hint.kind === "renamed" && !ownWrites.isOwnRename(hint.oldPath, hint.path)) {
 					renameHints.push({ from: hint.oldPath, to: hint.path });
 				}
-				if (ownWrites === 0) editPause.schedule(schedule().editPause.ms, () => syncOnItsOwn());
+				if (!ownWrites.underWay()) editPause.schedule(schedule().editPause.ms, () => syncOnItsOwn());
 			});
 			scheduleNextPoll();
 			const stop = (): void => {
@@ -532,6 +385,7 @@ export function createSyncEngine(ports: EnginePorts): SyncEngine {
 				editPause.cancel();
 				poll.cancel();
 				retry.cancel();
+				abandonment.cancel();
 			};
 			const opened = (async () => {
 				const connection = await deviceStore.loadConnection();
@@ -552,15 +406,26 @@ export function createSyncEngine(ports: EnginePorts): SyncEngine {
 			return trigger("reconcile", "user");
 		},
 
+		cancel(): void {
+			const cancel = running?.cancel;
+			if (cancel === undefined || cancel.requested.aborted || !epoch.isCurrent(stateEpoch)) return;
+			cancel.request();
+			abandonment.schedule(cancelWait().ms, cancel.abandon);
+			ui.showStatus({ state: "cancelling" });
+		},
+
 		restoreConfiguration(id: string): Promise<void> {
 			restores.push(id);
 			return trigger("sync", "user");
 		},
 
 		async changeSettings(base: RemoteSettings, wanted: RemoteSettings): Promise<void> {
+			const alreadyPaused = held === "cancelled";
 			const pending = await deviceStore.loadSettingsChange();
 			const joined = pending !== null && sameSettings(base, pending.wanted);
 			await deviceStore.saveSettingsChange({ base: joined ? pending.base : base, wanted });
+			// A cancel under way at the call, or one since, paused sync: the change waits for the next.
+			if (held === "cancelled" && !alreadyPaused) return;
 			return trigger("sync", "user");
 		},
 	};

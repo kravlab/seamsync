@@ -19,6 +19,7 @@ import { ProviderError, type RemoteContent } from "../../engine/provider";
 import type { DropboxClient, RouteResult } from "./client";
 import { WRITE_RETRY_AFTER_MS, writeFailure, type Tagged } from "./errors";
 import type { Wait } from "./options";
+import { RequestTimedOut } from "./request-timeout";
 import { fileRevision, lookupFailure, routeFailure, summary, type FileRevision, type Metadata } from "./routes";
 
 /** How one Provider moves content: the limit as it was when it was opened, and how it pauses. */
@@ -38,7 +39,8 @@ export interface CommitInfo {
 /**
  * How often an upload session request is tried again in a row: after a
  * `transient` or `throttled` failure, or a resume that did not get a
- * request through, before the write fails.
+ * request through, before the write fails. A request that timed out is not
+ * tried again.
  */
 const SESSION_RETRIES = 3;
 
@@ -52,7 +54,8 @@ const TRANSIENT_RETRY_MS = 1000;
  * `transient` or `throttled`, or a `finish` Dropbox asks to slow down, is
  * retried after a pause, and a request that arrived although its answer
  * did not (`incorrect_offset`) is continued from where Dropbox says. Each
- * is tried again at most `SESSION_RETRIES` times in a row.
+ * is tried again at most `SESSION_RETRIES` times in a row; a request that
+ * timed out is not tried again.
  */
 export async function uploadFile(
 	client: DropboxClient,
@@ -124,9 +127,14 @@ async function withSessionRetries(send: () => Promise<RouteResult>, wait: Wait):
 	}
 }
 
-/** How long to pause before retrying after `error`, or undefined if it is not retried. */
+/**
+ * How long to pause before retrying after `error`, or undefined if it is not
+ * retried. A request that timed out is not: sent again as often as one the
+ * network lost, it would keep the device from going Offline that many times
+ * longer.
+ */
 function retryPause(error: unknown): number | undefined {
-	if (!(error instanceof ProviderError)) return undefined;
+	if (!(error instanceof ProviderError) || error instanceof RequestTimedOut) return undefined;
 	if (error.failure.category === "throttled") return error.failure.retryAfterMs;
 	return error.failure.category === "transient" ? TRANSIENT_RETRY_MS : undefined;
 }

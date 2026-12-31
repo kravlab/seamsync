@@ -1,8 +1,9 @@
-import { createSyncEngine, type SyncEngine } from "../../src/engine/engine";
+import { createSyncEngine } from "../../src/engine/engine";
 import { ensureVaultFolder } from "../../src/engine/local-vault";
 import { isWithin, parentOf } from "../../src/engine/paths";
 import type { RemoteEntry } from "../../src/engine/provider";
 import { METADATA_FOLDER } from "../../src/engine/remote-metadata";
+import type { SyncEngine } from "../../src/engine/sync-engine";
 import { editPauseOf, pollIntervalOf } from "../../src/engine/sync-schedule";
 import { FakeRemote } from "../fakes/fake-remote";
 import { connectTestDevice, type TestDevice } from "../fakes/test-device";

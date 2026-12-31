@@ -58,8 +58,8 @@ export function splitName(name: string): { readonly stem: string; readonly exten
 
 /**
  * The key `path` is matched by: folded with `toLowerCase` on a
- * case-insensitive provider, as Dropbox's `path_lower` is taken to fold
- * ordinary names, else the path itself.
+ * case-insensitive provider, taken to fold ordinary names that way, else
+ * the path itself.
  */
 export function pathKey(path: string, caseInsensitive: boolean): string {
 	return caseInsensitive ? path.toLowerCase() : path;

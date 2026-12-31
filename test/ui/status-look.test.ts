@@ -6,9 +6,11 @@ describe("statusTone and statusIcon", () => {
 	it.each([
 		[{ state: "synced" }, "ok", "cloud"],
 		[{ state: "syncing" }, "busy", "refresh-cw"],
+		[{ state: "cancelling" }, "busy", "refresh-cw"],
 		[{ state: "connected" }, "idle", "cloud"],
 		[{ state: "notConnected" }, "idle", "cloud-off"],
 		[{ state: "offline" }, "idle", "cloud-off"],
+		[{ state: "syncCancelled" }, "attention", "pause"],
 		[{ state: "deletionsOnHold" }, "attention", "pause"],
 		[{ state: "firstSyncWaiting" }, "attention", "pause"],
 		[{ state: "settingsCollision" }, "attention", "pause"],

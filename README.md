@@ -89,15 +89,16 @@ not written to the vault, to the plugin's `data.json` or to Dropbox.
 
 ### Commands
 
-| Command                                                         | What it does                                                                   |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Sync now                                                        | Syncs right away. Also lifts a deletion guard pause.                           |
-| Full reconcile                                                  | Syncs by listing the whole Remote instead of reading the change feed.          |
-| Open sync window                                                | Opens the sync window.                                                         |
-| Show conflicts / Show skipped files / Show activity / Show help | Opens the sync window on that tab.                                             |
-| Next conflict / Previous conflict                               | Moves between conflict blocks in the open note.                                |
-| Restore local configuration                                     | Restores this device's version of a configuration file replaced in a conflict. |
-| Reconnect to Dropbox                                            | Offered only when Dropbox asks for a new login.                                |
+| Command                                                         | What it does                                                                                                         |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Sync now                                                        | Syncs right away. Also lifts the pause of the deletion guard or of a cancel. Offered only while no sync runs.        |
+| Full reconcile                                                  | Syncs by listing the whole Remote instead of reading the change feed. Offered only while no sync runs.               |
+| Cancel sync                                                     | Cancels the sync under way and pauses automatic syncs until the next sync you start. Offered only while a sync runs. |
+| Open sync window                                                | Opens the sync window.                                                                                               |
+| Show conflicts / Show skipped files / Show activity / Show help | Opens the sync window on that tab.                                                                                   |
+| Next conflict / Previous conflict                               | Moves between conflict blocks in the open note.                                                                      |
+| Restore local configuration                                     | Restores this device's version of a configuration file replaced in a conflict.                                       |
+| Reconnect to Dropbox                                            | Offered only when Dropbox asks for a new login.                                                                      |
 
 On desktop the status bar shows the sync state, on a phone the Seamsync
 entry of the ribbon menu, on a tablet the ribbon icon; selecting it opens
@@ -111,6 +112,8 @@ This device only:
 | ------------------------------------------------------------------- | ------- | ----------- |
 | Post-edit pause (seconds)                                           | 2       | 1 to 60     |
 | Polling interval (seconds)                                          | 60      | 10 to 3600  |
+| Cancel wait (seconds)                                               | 10      | 1 to 600    |
+| Request timeout (minutes)                                           | 10      | 1 to 60     |
 | Per-request limit (MiB)                                             | 16      | 1 to 19     |
 | Deletion guard: files                                               | 100     | 1 to 100000 |
 | Deletion guard: percent                                             | 50      | 1 to 100    |

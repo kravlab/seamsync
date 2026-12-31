@@ -14,6 +14,7 @@ import { fill } from "./i18n/fill";
 import type { Strings } from "./i18n/strings";
 import { noticeText } from "./notice-text";
 import { OnboardingModal } from "./onboarding-modal";
+import type { PromptModal } from "./prompt-modal";
 import { SettingsCollisionModal } from "./settings-collision-modal";
 import { statusIcon, statusTone } from "./status-look";
 import { statusText } from "./status-text";
@@ -48,7 +49,7 @@ export class StatusIndicator implements ActivityUi, ShownSyncSource {
 	 * Deletion guard, First sync and settings collision prompts and the
 	 * onboarding open now; the plugin's unload closes them, which answers null.
 	 */
-	private readonly prompts = new Set<DeletionGuardModal | FirstSyncModal | SettingsCollisionModal | OnboardingModal>();
+	private readonly prompts = new Set<Pick<OnboardingModal, "close">>();
 	/** Settles once the onboarding open now is closed; a First sync preview waits for it. */
 	private onboarding: Promise<unknown> | undefined;
 	/** Whether the plugin unloaded: nothing opens any more. */
@@ -138,18 +139,9 @@ export class StatusIndicator implements ActivityUi, ShownSyncSource {
 		new Notice(noticeText(notice, this.strings));
 	}
 
-	/**
-	 * Asks `prompt` in the Deletion guard's modal and resolves with the
-	 * answer; null if the plugin unloads while it is open.
-	 */
-	async askDeletions(prompt: DeletionPrompt): Promise<DeletionAnswer> {
-		const modal = new DeletionGuardModal(this.plugin.app, this.strings, prompt);
-		this.prompts.add(modal);
-		try {
-			return await modal.ask();
-		} finally {
-			this.prompts.delete(modal);
-		}
+	/** Asks `prompt` in the Deletion guard's modal, as `askIn` does, and resolves with the answer. */
+	askDeletions(prompt: DeletionPrompt, closed: AbortSignal): Promise<DeletionAnswer> {
+		return this.askIn(new DeletionGuardModal(this.plugin.app, this.strings, prompt), closed);
 	}
 
 	/**
@@ -173,32 +165,35 @@ export class StatusIndicator implements ActivityUi, ShownSyncSource {
 
 	/**
 	 * Shows `preview` in the First sync modal, once the onboarding open is
-	 * closed, so it never covers it, and resolves with the answer; null if
-	 * it is closed, or the plugin unloads before or while it is open.
+	 * closed, so it never covers it, and resolves with the answer, as
+	 * `askIn` does; null if the plugin unloads meanwhile.
 	 */
-	async askFirstSync(preview: FirstSyncPreview): Promise<FirstSyncAnswer> {
+	async askFirstSync(preview: FirstSyncPreview, closed: AbortSignal): Promise<FirstSyncAnswer> {
 		await this.onboarding;
 		if (this.unloaded) return null;
-		const modal = new FirstSyncModal(this.plugin.app, this.strings, preview);
-		this.prompts.add(modal);
-		try {
-			return await modal.ask();
-		} finally {
-			this.prompts.delete(modal);
-		}
+		return this.askIn(new FirstSyncModal(this.plugin.app, this.strings, preview), closed);
+	}
+
+	/** Asks `prompt` in the settings collision modal, as `askIn` does, and resolves with the answer. */
+	askSettingsCollision(prompt: SettingsCollisionPrompt, closed: AbortSignal): Promise<SettingsCollisionAnswer> {
+		return this.askIn(new SettingsCollisionModal(this.plugin.app, this.strings, prompt), closed);
 	}
 
 	/**
-	 * Asks `prompt` in the settings collision modal and resolves with the
-	 * answer; null if it is closed, or the plugin unloads while it is open.
+	 * Opens the sync's prompt `modal` and resolves with the answer; null if
+	 * it is closed without one, by the user, by the plugin unloading or by
+	 * `closed` aborting, once which it does not open at all.
 	 */
-	async askSettingsCollision(prompt: SettingsCollisionPrompt): Promise<SettingsCollisionAnswer> {
-		const modal = new SettingsCollisionModal(this.plugin.app, this.strings, prompt);
+	private async askIn<A>(modal: PromptModal<A>, closed: AbortSignal): Promise<A | null> {
+		if (closed.aborted) return null;
+		const close = (): void => modal.close();
+		closed.addEventListener("abort", close);
 		this.prompts.add(modal);
 		try {
 			return await modal.ask();
 		} finally {
 			this.prompts.delete(modal);
+			closed.removeEventListener("abort", close);
 		}
 	}
 

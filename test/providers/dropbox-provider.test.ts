@@ -3,7 +3,7 @@ import { createDropboxConnector } from "../../src/providers/dropbox/provider";
 import { BLOCK_SHA256 } from "../../src/engine/server-hash";
 import { bytes } from "../support/bytes";
 import { expectFailure } from "../support/provider-failure";
-import { openDropboxRemote, testTransfers, type DropboxRemote } from "../support/dropbox-remote";
+import { openDropboxRemote, testDropboxOptions, type DropboxRemote } from "../support/dropbox-remote";
 import { FakeDropbox, json, routeError, status } from "../fakes/fake-dropbox";
 import { ManualClock } from "../fakes/manual-clock";
 import { readText } from "../support/provider-read";
@@ -21,12 +21,7 @@ async function setUp(): Promise<DropboxRemote> {
 
 describe("Dropbox provider", () => {
 	it("names the Connection's provider as the connect step does", () => {
-		const connector = createDropboxConnector({
-			appKey: "k",
-			http: new FakeDropbox("k").requestUrl,
-			clock: new ManualClock(),
-			transfers: testTransfers(),
-		});
+		const connector = createDropboxConnector(testDropboxOptions(new FakeDropbox("k"), new ManualClock()));
 		expect(connector.providerId).toBe("dropbox");
 	});
 
@@ -314,10 +309,11 @@ describe("Dropbox provider on a Remote whose name Dropbox folds otherwise than J
 		const dropbox = new FakeDropbox("test-app-key", clock);
 		const account = dropbox.addAccount("dbid:account-1", fold);
 		account.putFolder("/İzmir notes");
-		const connector = createDropboxConnector({ appKey: "test-app-key", http: dropbox.requestUrl, clock, transfers: testTransfers() });
+		const connector = createDropboxConnector(testDropboxOptions(dropbox, clock));
 		const provider = await connector.open(
 			{ accountId: account.accountId, remoteRoot: "/İzmir notes", device: { id: "laptop-id", name: "Laptop" } },
 			dropbox.issueRefreshToken(account),
+			new AbortController().signal,
 		);
 		await provider.write("a.md", bytes("a"));
 		return { provider, account };
@@ -384,10 +380,11 @@ describe("Dropbox provider on a Remote whose entries show it in another Unicode 
 		const account = dropbox.addAccount("dbid:account-1", fold);
 		// Entries show the root decomposed, one UTF-16 unit longer than the root as the Connection keeps it.
 		account.putFolder("/Café notes/sub");
-		const connector = createDropboxConnector({ appKey: "test-app-key", http: dropbox.requestUrl, clock, transfers: testTransfers() });
+		const connector = createDropboxConnector(testDropboxOptions(dropbox, clock));
 		const provider = await connector.open(
 			{ accountId: account.accountId, remoteRoot: "/Café notes", device: { id: "laptop-id", name: "Laptop" } },
 			dropbox.issueRefreshToken(account),
+			new AbortController().signal,
 		);
 		const { cursor } = await provider.list();
 		account.putFile("/Café notes/sub/a.md", bytes("a"), "rev100");

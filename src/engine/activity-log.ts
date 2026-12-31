@@ -11,7 +11,8 @@
  */
 import type { SyncNotice } from "./notices";
 import type { ConnectFailure, ConnectionUi, RevokeFailure } from "./connection";
-import type { Clock, UiPort } from "./ports";
+import type { Clock } from "./ports";
+import type { UiPort } from "./ui-port";
 import type { SyncStatus } from "./status";
 
 /** How many events the log keeps; older ones are dropped. */
@@ -84,9 +85,9 @@ export function withActivityLog(ui: ActivityUi, store: ActivityStore, clock: Clo
 		},
 		showSkipped: (files) => ui.showSkipped(files),
 		showConflicts: (conflicts) => ui.showConflicts(conflicts),
-		askDeletions: (prompt) => ui.askDeletions(prompt),
-		askFirstSync: (preview) => ui.askFirstSync(preview),
-		askSettingsCollision: (prompt) => ui.askSettingsCollision(prompt),
+		askDeletions: (prompt, closed) => ui.askDeletions(prompt, closed),
+		askFirstSync: (preview, closed) => ui.askFirstSync(preview, closed),
+		askSettingsCollision: (prompt, closed) => ui.askSettingsCollision(prompt, closed),
 		reportConnectFailure: (failure) => record({ at: clock.now(), kind: "connectFailed", ...failure }),
 		reportRevokeFailure: (failure) => record({ at: clock.now(), kind: "revokeFailed", ...failure }),
 	};

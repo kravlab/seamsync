@@ -36,7 +36,7 @@ import {
 	type RemoteFile,
 	type RemotePath,
 } from "../../engine/provider";
-import { DropboxClient } from "./client";
+import { openClient, type DropboxClient } from "./client";
 import type { DropboxOptions, DropboxTransfers } from "./options";
 import { WRITE_RETRY_AFTER_MS, writeFailure, type Tagged } from "./errors";
 import { downloadFile, uploadFile, type TransferRules } from "./transfers";
@@ -81,15 +81,15 @@ const NAME_RULES: NameRules = {
 export const DROPBOX_PROVIDER_ID = "dropbox";
 
 /**
- * Builds the connector that opens a Connection's Remote on Dropbox. Each
- * Provider it opens keeps to the Per-request limit set at that moment.
+ * Builds the connector that opens a Connection's Remote on Dropbox. Each Provider it opens keeps to the Per-request
+ * limit set at that moment, and sends no further request once its sync is abandoned.
  */
-export function createDropboxConnector({ appKey, http, clock, transfers }: DropboxOptions): ProviderConnector {
+export function createDropboxConnector(options: DropboxOptions): ProviderConnector {
 	return {
 		providerId: DROPBOX_PROVIDER_ID,
-		open(connection: Connection, secret: string): Promise<Provider> {
-			const client = new DropboxClient(http, clock, appKey, secret);
-			return Promise.resolve(createDropboxProvider(client, connection.remoteRoot, transfers));
+		open(connection: Connection, secret: string, abandoned: AbortSignal): Promise<Provider> {
+			const client = openClient(options, secret, { abandoned });
+			return Promise.resolve(createDropboxProvider(client, connection.remoteRoot, options.transfers));
 		},
 	};
 }

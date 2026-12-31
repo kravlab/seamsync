@@ -2,17 +2,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConnectionService } from "../../src/engine/connection";
 import { DEFAULT_REMOTE_SETTINGS, type DeviceRecord, type RemoteSettings } from "../../src/engine/remote-metadata";
-import { ObsidianConfigurationCategoriesStore } from "../../src/obsidian/configuration-categories-store";
-import { ObsidianDeletionGuardStore } from "../../src/obsidian/deletion-guard-store";
-import { ObsidianRequestLimitStore } from "../../src/obsidian/request-limit-store";
-import { ObsidianScheduleStore } from "../../src/obsidian/schedule-store";
 import { fill } from "../../src/ui/i18n/fill";
 import { selectStrings } from "../../src/ui/i18n/strings";
-import { createKeyboardBar, type KeyboardBar } from "../../src/ui/keyboard-bar";
-import { SeamsyncSettingTab } from "../../src/ui/settings-tab";
-import { Notice, Plugin, openSettingTab, playApiVersion } from "../fakes/obsidian";
-import { FakeApp } from "../fakes/obsidian-app";
+import type { SeamsyncSettingTab } from "../../src/ui/settings-tab";
+import { Notice, openSettingTab, playApiVersion } from "../fakes/obsidian";
 import { recordedKeyboardBar, switchedTo, type RecordedSwitch } from "../fakes/recorded-keyboard-bar";
+import { builtTab, connectedTab, row, settle, type } from "../support/settings-tab";
 
 const strings = selectStrings("en");
 
@@ -20,61 +15,6 @@ afterEach(() => {
 	document.body.replaceChildren();
 	vi.restoreAllMocks();
 });
-
-/**
- * The settings tab of a connected device named "Laptop", that knows the
- * default shared settings, not yet drawn nor read; the connection service
- * answers as `overrides` say, Apply calls `changeSettings` and Help
- * `openHelp`, and the tab holds `keyboardBar`, by default one whose switch
- * does nothing.
- */
-function builtTab(
-	overrides: Partial<ConnectionService> = {},
-	changeSettings: (base: RemoteSettings, wanted: RemoteSettings) => Promise<void> = () => Promise.resolve(),
-	openHelp: () => void = () => undefined,
-	keyboardBar: KeyboardBar = createKeyboardBar({ setVisible: () => Promise.resolve() }),
-): SeamsyncSettingTab {
-	const app = new FakeApp();
-	const service: ConnectionService = {
-		showStatus: () => Promise.resolve(),
-		currentDevice: () => Promise.resolve({ id: "laptop-id", name: "Laptop" }),
-		startAuthorization: () => Promise.reject(new Error("unused")),
-		disconnect: () => Promise.resolve({ kind: "disconnected" }),
-		renameDevice: () => Promise.resolve({ kind: "renamed" }),
-		otherDevices: () => Promise.resolve([]),
-		forgetDevice: () => Promise.resolve({ kind: "forgotten" }),
-		sharedSettings: () => Promise.resolve(DEFAULT_REMOTE_SETTINGS),
-		...overrides,
-	};
-	return new SeamsyncSettingTab(
-		app as never,
-		new Plugin(app, { id: "seamsync", version: "0.1.0" }) as never,
-		service,
-		strings,
-		() => undefined,
-		() => undefined,
-		changeSettings,
-		openHelp,
-		new ObsidianRequestLimitStore(app as never),
-		new ObsidianScheduleStore(app as never),
-		new ObsidianDeletionGuardStore(app as never),
-		new ObsidianConfigurationCategoriesStore(app as never),
-		keyboardBar,
-	);
-}
-
-/** The settings tab of `builtTab`, read and drawn into the document. */
-async function connectedTab(
-	overrides: Partial<ConnectionService> = {},
-	changeSettings: (base: RemoteSettings, wanted: RemoteSettings) => Promise<void> = () => Promise.resolve(),
-	openHelp: () => void = () => undefined,
-	keyboardBar?: KeyboardBar,
-): Promise<SeamsyncSettingTab> {
-	const tab = builtTab(overrides, changeSettings, openHelp, keyboardBar);
-	await tab.reload();
-	document.body.appendChild(tab.containerEl);
-	return tab;
-}
 
 /** Presses the button with the text `text`; fails when there is none. */
 function press(text: string): void {
@@ -103,23 +43,6 @@ describe("the settings tab's Disconnect", () => {
 		expect(consoleError).toHaveBeenCalledWith("seamsync: disconnecting failed", bug);
 	});
 });
-
-/** The settings row named `name`; fails when there is none. */
-function row(name: string): HTMLElement {
-	const found = [...document.querySelectorAll<HTMLElement>(".setting-item")].find(
-		(candidate) => candidate.querySelector(".setting-item-name")?.textContent === name,
-	);
-	if (found === undefined) throw new Error(`no row ${name}`);
-	return found;
-}
-
-/** Types `value` into the field of the row named `name`, as the user would. */
-function type(name: string, value: string): void {
-	const field = row(name).querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input, textarea, select");
-	if (field === null) throw new Error(`no field in ${name}`);
-	field.value = value;
-	field.dispatchEvent(new Event(field instanceof HTMLSelectElement ? "change" : "input"));
-}
 
 describe("the settings tab's shared settings", () => {
 	it("applies the typed values to all devices", async () => {
@@ -298,11 +221,6 @@ function tabWithRecordingBar(overrides: Partial<ConnectionService> = {}): {
 	const tab = builtTab(overrides, undefined, undefined, bar);
 	built = tab;
 	return { tab, switches };
-}
-
-/** Lets what a shown tab started asynchronously (the read `display` ends with) finish, so nothing leaks into the next test. */
-function settle(): Promise<void> {
-	return new Promise((resolve) => window.setTimeout(resolve, 0));
 }
 
 describe.each(["1.12.7", "1.13.0"])("the settings tab's keyboard bar on Obsidian %s", (version) => {

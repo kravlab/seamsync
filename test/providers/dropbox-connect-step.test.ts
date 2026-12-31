@@ -8,7 +8,7 @@ import { rejection } from "../support/assertions";
 import { expectFailure } from "../support/provider-failure";
 import { ACCESS_TOKEN_SECONDS, FakeDropbox, json, routeError, status, type FakeDropboxAccount } from "../fakes/fake-dropbox";
 import { ManualClock } from "../fakes/manual-clock";
-import { testTransfers } from "../support/dropbox-remote";
+import { testDropboxOptions } from "../support/dropbox-remote";
 
 /** A Dropbox service with one account, and the connect step on it, sharing one clock. */
 function setUp(): {
@@ -20,12 +20,7 @@ function setUp(): {
 	const clock = new ManualClock();
 	const dropbox = new FakeDropbox("test-app-key", clock);
 	const account = dropbox.addAccount("dbid:account-1");
-	const connectStep = createDropboxConnectStep({
-		appKey: "test-app-key",
-		http: dropbox.requestUrl,
-		clock,
-		transfers: testTransfers(),
-	});
+	const connectStep = createDropboxConnectStep(testDropboxOptions(dropbox, clock));
 	return { dropbox, account, clock, connectStep };
 }
 
@@ -101,7 +96,7 @@ describe("Dropbox login", () => {
 	it("refuses to start a login in a build without an app key, naming the build setting for it and sending nothing", async () => {
 		const clock = new ManualClock();
 		const dropbox = new FakeDropbox("test-app-key", clock);
-		const connectStep = createDropboxConnectStep({ appKey: "", http: dropbox.requestUrl, clock, transfers: testTransfers() });
+		const connectStep = createDropboxConnectStep(testDropboxOptions(dropbox, clock, { appKey: "" }));
 
 		const failure = await rejection(connectStep.startAuthorization());
 

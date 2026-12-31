@@ -8,8 +8,11 @@
  */
 import type { Clock } from "../../engine/ports";
 import { ProviderError } from "../../engine/provider";
+import { untilAbandoned } from "./abandoned";
 import { failureOf, isExpiredToken, isInvalidGrant, parseJson, routeErrorOf, type Tagged } from "./errors";
 import type { HttpClient, HttpRequest, HttpResponse } from "./http";
+import type { DropboxOptions } from "./options";
+import { withRequestTimeout } from "./request-timeout";
 
 const API_URL = "https://api.dropboxapi.com/2/";
 const CONTENT_URL = "https://content.dropboxapi.com/2/";
@@ -61,6 +64,28 @@ export async function exchangeCode(
 		throw new ProviderError({ category: "permanent" }, "token response without a refresh token");
 	}
 	return { refreshToken, accessToken: accessTokenOf(body, clock) };
+}
+
+/** What one login's client may be given beside the options. */
+export interface ClientOfLogin {
+	/** An access token already at hand. */
+	readonly accessToken?: AccessToken;
+	/** Once aborted, the client sends no further request. */
+	readonly abandoned?: AbortSignal;
+}
+
+/**
+ * The client of one login, built as `options` say: every request it sends
+ * keeps to the Request timeout.
+ */
+export function openClient(
+	options: DropboxOptions,
+	refreshToken: string,
+	{ accessToken, abandoned }: ClientOfLogin = {},
+): DropboxClient {
+	const timed = withRequestTimeout(options);
+	const http = abandoned === undefined ? timed : untilAbandoned(timed, abandoned);
+	return new DropboxClient(http, options.clock, options.appKey, refreshToken, accessToken);
 }
 
 /** One login's access to Dropbox, from its refresh token. */
@@ -199,11 +224,15 @@ function accessTokenOf(body: unknown, clock: Clock): AccessToken {
 	return { token, expiresAt: clock.now() + expiresIn * 1000 };
 }
 
-/** Sends `request`; no response at all (offline, DNS, TLS) is `transient`. */
+/**
+ * Sends `request`; no response at all (offline, DNS, TLS) is `transient`.
+ * A ProviderError `http` itself gives is kept, so it can be told apart.
+ */
 async function send(http: HttpClient, request: HttpRequest): Promise<HttpResponse> {
 	try {
 		return await http(request);
 	} catch (error) {
+		if (error instanceof ProviderError) throw error;
 		throw new ProviderError({ category: "transient" }, `no response from ${request.url}: ${String(error)}`);
 	}
 }

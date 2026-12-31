@@ -19,6 +19,10 @@ export type SyncFailureCause = ProviderErrorCategory | "unsupportedProvider" | "
  * - `connected`: the device has a Connection and has not synced since the
  *   plugin started.
  * - `syncing`: a sync is running.
+ * - `cancelling`: the user cancelled the sync under way and it has not
+ *   stopped yet.
+ * - `syncCancelled`: a cancelled sync ended; nothing syncs until the user
+ *   asks for a sync, or Obsidian restarts.
  * - `synced`: the last sync finished. Conflict blocks and Conflict
  *   copies it left do not stop this state.
  * - `offline`: the last sync could not reach the Remote (`transient`); it
@@ -47,6 +51,8 @@ export type SyncStatus =
 	| { readonly state: "notConnected" }
 	| { readonly state: "connected" }
 	| { readonly state: "syncing" }
+	| { readonly state: "cancelling" }
+	| { readonly state: "syncCancelled" }
 	| { readonly state: "synced" }
 	| { readonly state: "offline" }
 	| { readonly state: "syncFailed"; readonly cause: SyncFailureCause; readonly detail?: string }
@@ -54,6 +60,11 @@ export type SyncStatus =
 	| { readonly state: "deletionsOnHold" }
 	| { readonly state: "firstSyncWaiting" }
 	| { readonly state: "settingsCollision" };
+
+/** Whether a sync is running: `syncing`, or `cancelling` while it has not stopped yet. */
+export function isSyncRunning(status: SyncStatus): boolean {
+	return status.state === "syncing" || status.state === "cancelling";
+}
 
 /** The status a device shows for its Connection, or for having none, before it syncs. */
 export function statusOf(connection: Connection | null): SyncStatus {

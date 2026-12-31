@@ -21,6 +21,8 @@ describe("statusLabel", () => {
 
 	it.each([
 		[{ state: "syncing" }, "Syncing…", "Синхронизация…"],
+		[{ state: "cancelling" }, "Cancelling…", "Отмена…"],
+		[{ state: "syncCancelled" }, "Paused (sync cancelled)", "Пауза (синхронизация отменена)"],
 		[{ state: "synced" }, "Synced", "Синхронизировано"],
 		[{ state: "offline" }, "Offline", "Офлайн"],
 		[{ state: "syncFailed", cause: "permanent" }, "Sync failed", "Ошибка синхронизации"],

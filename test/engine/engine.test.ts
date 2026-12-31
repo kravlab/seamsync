@@ -49,8 +49,9 @@ describe("sync engine lifecycle and triggers", () => {
 				expect(laptop.deviceStore).not.toBe(phone.deviceStore);
 
 				const connection = { accountId: "account", remoteRoot: "", device: { id: "laptop-id", name: "Laptop" } };
-				const laptopProvider = await laptop.ports.providers.open(connection, "secret");
-				const phoneProvider = await phone.ports.providers.open(connection, "secret");
+				const { signal } = new AbortController();
+				const laptopProvider = await laptop.ports.providers.open(connection, "secret", signal);
+				const phoneProvider = await phone.ports.providers.open(connection, "secret", signal);
 				await laptopProvider.write("note.md", bytes("from laptop"));
 				expect(await readText(phoneProvider, "note.md")).toBe("from laptop");
 			}),

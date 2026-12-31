@@ -1,8 +1,7 @@
 /**
- * Connecting and disconnecting this device (spec, "Dropbox provider" and
- * "Provider contract", connect step; map ticket 14). The provider owns its
- * login, tokens and revoke behind the connect step; this module owns what
- * is the same for every provider: keeping the secret in the Secret store,
+ * Connecting and disconnecting this device (spec, "Provider contract",
+ * connect step; map ticket 14). The provider owns its login, tokens and
+ * revoke behind the connect step; this module owns what is the same for every provider: keeping the secret in the Secret store,
  * the Connection in the Device store, the account check, setting up the
  * Remote's Metadata folder, and the local cleanup on disconnect.
  */
@@ -10,15 +9,8 @@ import { NoAppKeyError, type AccountAccess, type Authorization, type ConnectStep
 import type { ConnectionEpoch } from "./connection-epoch";
 import { NO_CONFLICTS } from "./conflicts";
 import { detailField } from "./failure-detail";
-import {
-	providerSecretId,
-	type Clock,
-	type Connection,
-	type DeviceIdentity,
-	type DeviceStore,
-	type SecretStore,
-	type UiPort,
-} from "./ports";
+import { providerSecretId, type Clock, type Connection, type DeviceIdentity, type DeviceStore, type SecretStore } from "./ports";
+import type { UiPort } from "./ui-port";
 import { ProviderError, isFailure, isSyncable, type Provider, type ProviderErrorCategory } from "./provider";
 import {
 	DEFAULT_REMOTE_SETTINGS,

@@ -104,6 +104,18 @@ _Avoid_: Delta, change log, journal (a Device journal is something else)
 A sync that lists the whole Remote instead of reading the change feed.
 _Avoid_: Full sync, rescan
 
+**Cancelled sync**:
+A sync the user stopped before it finished; the device then syncs nothing until the user asks for a sync or Obsidian restarts.
+_Avoid_: Aborted sync, stopped sync, interrupted sync (that is one cut off by the app closing or the network failing)
+
+**Cancel wait**:
+The longest time a sync being cancelled waits for the file under way before it abandons that file. Each device sets its own.
+_Avoid_: Grace period, cancel timeout, Request timeout (that limits one request of any sync)
+
+**Request timeout**:
+The longest time a device waits for one answer from a provider before it counts the Remote as out of reach and goes Offline. Each device sets its own.
+_Avoid_: Per-request limit (that limits size, not time), sync timeout, Cancel wait
+
 **Offline**:
 The state of a device that cannot reach the Remote: it retries by itself, with growing waits, and shows no notices.
 _Avoid_: Disconnected (that is "Not connected"), sync error

@@ -110,6 +110,8 @@ const STATUS_FIELDS: Record<SyncStatus["state"], FieldsCheck> = {
 	notConnected: noFields,
 	connected: noFields,
 	syncing: noFields,
+	cancelling: noFields,
+	syncCancelled: noFields,
 	synced: noFields,
 	offline: noFields,
 	syncFailed: (status) => isOneOf(status.cause, FAILURE_CAUSES) && isOptionalText(status.detail),

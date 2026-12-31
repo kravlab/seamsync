@@ -2,7 +2,8 @@ import type { ConnectionPorts } from "../../src/engine/connection";
 import { createConnectionEpoch } from "../../src/engine/connection-epoch";
 import type { FakeService, FakeConnectStep } from "./fake-service";
 import { ManualClock } from "./manual-clock";
-import { InMemoryDeviceStore, InMemorySecretStore, RecordingUi } from "./test-device";
+import { RecordingUi } from "./recording-ui";
+import { InMemoryDeviceStore, InMemorySecretStore } from "./test-device";
 
 /** One simulated device as far as connecting goes: its fakes and ports. */
 export interface ConnectingDevice {

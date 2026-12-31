@@ -1,3 +1,6 @@
+import { settingsEn } from "./settings/en";
+import { syncEn } from "./sync/en";
+
 /**
  * English UI strings: the reference set. Every other language must define
  * exactly these keys (see `Strings`). Kept in a file named `en.ts` so the
@@ -5,39 +8,10 @@
  * placeholder that `fill` replaces.
  */
 export const en = {
-	/** Sync status of a device that has no Connection yet. */
-	statusNotConnected: "Not connected",
-	/** Sync status of a connected device that has not synced since the plugin started. */
-	statusConnected: "Connected",
-	/** Sync status while a sync runs. */
-	statusSyncing: "Syncing…",
-	/** Sync status after a sync finished. */
-	statusSynced: "Synced",
-	/** Sync status when the Remote could not be reached; sync retries on its own. */
-	statusOffline: "Offline",
-	/** Sync status after a sync stopped on a failure. */
-	statusSyncFailed: "Sync failed",
-	/** Sync status while sync is paused on this device until the user logs in again. */
-	statusReconnectNeeded: "Reconnect needed",
-	/** Sync status after the Deletion guard prompt was closed without a choice; sync waits for "Sync now". */
-	statusDeletionsOnHold: "Paused (confirm deletions)",
-	/** Sync status after the First sync preview was closed without starting; sync waits for "Sync now". */
-	statusFirstSyncWaiting: "First sync waiting for you",
-	/** Sync status after the shared settings collision prompt was closed without a choice; sync waits for "Sync now". */
-	statusSettingsCollision: "Paused (choose shared settings)",
-
-	/** Settings row naming the provider the device connects to. */
-	settingsDropbox: "Dropbox",
-	/** Settings row description while the device is not connected. */
-	settingsNotConnected: "This device is not connected.",
-	/** Settings row description while connected; `{device}` is the device name. */
-	settingsConnectedAs: "Connected as {device}.",
+	...syncEn,
+	...settingsEn,
 	connect: "Connect",
 	disconnect: "Disconnect",
-	/** The command and button that sync this device at once. */
-	syncNow: "Sync now",
-	/** The command that lists the whole Remote instead of using the change feed. */
-	fullReconcile: "Full reconcile",
 
 	/** Conflict block action keeping one side; `{label}` is the name in its marker. */
 	conflictKeep: "Keep {label}",
@@ -73,80 +47,15 @@ export const en = {
 	previousConflict: "Previous conflict",
 	/** Notice when the note has no Conflict blocks. */
 	noConflicts: "This note has no conflicts.",
-	/** Settings row description of Sync now. */
-	settingsSyncNow: "Upload this device's new and changed files, then download those from other devices.",
-	/** Settings row of this device's post-edit pause. */
-	settingsEditPause: "Post-edit pause (seconds)",
-	/** Settings row description of the post-edit pause. */
-	settingsEditPauseDescription: "How long to wait after an edit before syncing, from 1 to 60 seconds.",
-	/** The typed post-edit pause is not one. */
-	settingsEditPauseInvalid: "Enter a whole number from 1 to 60.",
-	/** Settings row of this device's polling interval. */
-	settingsPollInterval: "Polling interval (seconds)",
-	/** Settings row description of the polling interval. */
-	settingsPollIntervalDescription: "How often to check for changes from other devices, from 10 to 3600 seconds.",
-	/** The typed polling interval is not one. */
-	settingsPollIntervalInvalid: "Enter a whole number from 10 to 3600.",
-	/** Settings row of this device's Per-request limit. */
-	settingsRequestLimit: "Per-request limit (MiB)",
-	/** Settings row description of the Per-request limit. */
-	settingsRequestLimitDescription:
-		"Larger files move in parts of this size, from 1 to 19 MiB. Lower it if the app closes while syncing large files.",
-	/** The typed Per-request limit is not one. */
-	settingsRequestLimitInvalid: "Enter a whole number from 1 to 19.",
-	/** Settings row of this device's Deletion guard file count N. */
-	settingsGuardFiles: "Deletion guard: files",
-	/** Settings row description of the Deletion guard file count. */
-	settingsGuardFilesDescription: "Ask before a sync deletes more than this many files on one side, from 1 to 100000.",
-	/** The typed Deletion guard file count is not one. */
-	settingsGuardFilesInvalid: "Enter a whole number from 1 to 100000.",
-	/** Settings row of this device's Deletion guard percentage P. */
-	settingsGuardPercent: "Deletion guard: percent",
-	/** Settings row description of the Deletion guard percentage. */
-	settingsGuardPercentDescription:
-		"Ask before a sync deletes more than this share of the synced files on one side, from 1 to 100 percent.",
-	/** The typed Deletion guard percentage is not one. */
-	settingsGuardPercentInvalid: "Enter a whole number from 1 to 100.",
 	/** Settings button renaming this device. */
 	rename: "Rename",
 	/** The typed device name is blank. */
 	deviceNameInvalid: "Enter a name.",
-	/** Settings heading of the shared Remote settings, the same on every device. */
-	settingsSharedHeading: "All devices",
-	/** Shown instead of the shared settings before this device synced once. */
-	settingsSharedUnknown: "Sync this device once to see the shared settings.",
-	/** Settings row of the name policy. */
-	settingsNamePolicy: "Names Dropbox cannot store",
-	settingsNamePolicyDescription:
-		"Skip such files and list them, or store them under names with look-alike characters. It changes only while Dropbox holds no file it would name differently.",
 	/** The name policy's choices. */
 	namePolicySkip: "Skip and list them",
 	namePolicyEncode: "Encode them reversibly",
-	/** Settings row of the text-extension list. */
-	settingsTextExtensions: "Text files",
-	settingsTextExtensionsDescription:
-		"Extensions of files merged line by line, separated by commas. Other changed files get conflict copies.",
-	/** Settings row of the ignore list. */
-	settingsIgnoreList: "Ignore list",
-	settingsIgnoreListDescription: "Paths that never sync, one pattern per line, as in a .gitignore file.",
-	/** Settings row of the size ceiling. */
-	settingsSizeCeiling: "Size limit (MiB)",
-	settingsSizeCeilingDescription: "Larger files are skipped and listed.",
-	/** The typed size ceiling is not one. */
-	settingsSizeCeilingInvalid: "Enter a whole number, at least 1.",
-	/** Settings button writing the shared settings for every device. */
-	settingsApplyShared: "Apply to all devices",
-	settingsApplySharedDescription: "These settings are the same on every device. Applying them writes them to Dropbox and syncs.",
-	/** Settings heading of the other devices on the Remote. */
-	settingsDevicesHeading: "Other devices",
-	/** Settings row description of another device, the row named after it. */
-	settingsDeviceDescription: "Forget a device only when it will never sync again.",
 	/** Settings button reading the other devices from Dropbox, which lists all of it. */
 	showDevices: "Show devices",
-	/** Shown when no other device is registered. */
-	settingsNoOtherDevices: "No other devices are registered.",
-	/** Shown when the other devices could not be read. */
-	settingsDevicesUnavailable: "The devices could not be read from Dropbox.",
 	/** Button forgetting another device. */
 	forgetDevice: "Forget",
 	/** Title of the confirmation; `{device}` is the device's name. */
@@ -355,19 +264,6 @@ export const en = {
 	restoreConfigurationPlaceholder: "Choose the version to put back",
 	/** Notice when the restore command finds no kept version. */
 	noKeptConfiguration: "No local configuration versions are kept.",
-	/** Settings heading of the configuration categories. */
-	settingsConfigurationHeading: "Configuration folder",
-	/** Settings: the settings and hotkeys category. */
-	settingsCategorySettings: "Sync settings and hotkeys",
-	settingsCategorySettingsDescription:
-		"This device's main settings, hotkeys and core plugin settings. The workspace layout never syncs. Settings that arrive apply after a restart.",
-	/** Settings: the themes and snippets category. */
-	settingsCategoryThemes: "Sync themes and snippets",
-	settingsCategoryThemesDescription: "Themes, CSS snippets and the appearance settings that choose them.",
-	/** Settings: the plugins category, with the secrets warning. */
-	settingsCategoryPlugins: "Sync plugins",
-	settingsCategoryPluginsDescription:
-		"Other plugins with their settings and the list of enabled plugins. Warning: other plugins' settings may hold secrets such as API keys or passwords, and they are copied to Dropbox.",
 
 	/** Title of the Sync window. */
 	syncWindowTitle: "Sync",
@@ -486,9 +382,6 @@ export const en = {
 	helpSkippedName: "Its name cannot be stored in Dropbox.",
 	helpSkippedCase: "Its name differs from another file's only in letter case.",
 	helpSkippedSize: "It is larger than the size limit.",
-	/** Settings row opening help. */
-	settingsHelp: "Help",
-	settingsHelpDescription: "How to avoid conflicts, and what the plugin does with them.",
 	/** Settings button opening help. */
 	openHelp: "Open help",
 	/** The command opening the Sync window at its Help tab. */
