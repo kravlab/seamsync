@@ -15,6 +15,7 @@ import {
 	type RootCandidate,
 } from "../../engine/connect-step";
 import { ProviderError, type Provider } from "../../engine/provider";
+import { AUTHORIZE_URL } from "./addresses";
 import { DROPBOX_APP_KEY_VARIABLE } from "./app-key";
 import { exchangeCode, openClient, type DropboxClient } from "./client";
 import { writeFailure } from "./errors";
@@ -23,8 +24,6 @@ import { createPkce } from "./pkce";
 import { DROPBOX_PROVIDER_ID, createDropboxProvider } from "./provider";
 import { withRequestTimeout } from "./request-timeout";
 import { expectValue, listFolder, lookupTag, routeFailure, summary, writeErrorOf, type Metadata } from "./routes";
-
-const AUTHORIZE_URL = "https://www.dropbox.com/oauth2/authorize";
 
 /**
  * The scopes the app asks for and nothing else (spec, "Dropbox

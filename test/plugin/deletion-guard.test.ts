@@ -7,7 +7,7 @@ import "fake-indexeddb/auto";
 import { describe, expect, it, vi } from "vitest";
 import { fill } from "../../src/ui/i18n/fill";
 import { selectStrings } from "../../src/ui/i18n/strings";
-import type { FakeDropboxAccount } from "../fakes/fake-dropbox";
+import type { FakeDropboxAccount } from "../fakes/fake-dropbox-account";
 import type { Modal } from "../fakes/obsidian";
 import { fileOn, filesOn, remoteBytes, textOn, useDevices, type PluginDevice } from "../support/plugin-devices";
 import { PLUGIN_WAIT, buttonIn } from "../support/plugin-run";

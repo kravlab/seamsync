@@ -7,7 +7,9 @@ import SeamsyncPlugin from "../src/main";
 import type { HttpRequest } from "../src/providers/dropbox/http";
 import { selectStrings } from "../src/ui/i18n/strings";
 import { installNativeKeyboard, removeCapacitor } from "./fakes/fake-capacitor";
-import { FakeDropbox, json, type FakeDropboxAccount } from "./fakes/fake-dropbox";
+import { FakeDropbox } from "./fakes/fake-dropbox";
+import type { FakeDropboxAccount } from "./fakes/fake-dropbox-account";
+import { json } from "./fakes/fake-dropbox-answers";
 import { Modal, Notice, Platform, answerRequestsWith, playApiVersion, type Plugin as FakePlugin } from "./fakes/obsidian";
 import { FakeApp } from "./fakes/obsidian-app";
 import {

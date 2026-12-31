@@ -10,7 +10,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { fill } from "../../src/ui/i18n/fill";
 import { selectStrings } from "../../src/ui/i18n/strings";
 import { statusIcon, statusTone } from "../../src/ui/status-look";
-import { json } from "../fakes/fake-dropbox";
+import { json } from "../fakes/fake-dropbox-answers";
 import {
 	fileOn,
 	lastSyncWindow,

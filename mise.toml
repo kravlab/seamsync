@@ -21,6 +21,10 @@ minimum_release_age = "5d"
 description = "Type-check, then bundle the plugin into dist/"
 run = "pnpm run build"
 
+[tasks."dev:fake"]
+description = "Run a fake Dropbox server and a watching build of the plugin that talks to it"
+run = "pnpm run dev:fake"
+
 [tasks."vault:manual"]
 description = "Create the manual-testing vault, its plugin folder linked to dist/"
 run = "pnpm run vault:manual"

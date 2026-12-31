@@ -66,6 +66,14 @@ export default defineConfig([
 			"obsidianmd/no-nodejs-modules": "off",
 		},
 	},
+	// The test server that keeps the fake Dropbox on disk, and its tests, are
+	// Node programs, not plugin code: they use Node's file modules.
+	{
+		files: ["test/dropbox-server/**/*.ts"],
+		rules: {
+			"obsidianmd/no-nodejs-modules": "off",
+		},
+	},
 	// The test of scripts/manual-vault.sh checks the vaults the script
 	// creates on disk, so it names their `.obsidian` folder; there is no
 	// Vault#configDir there, and the plugin's ruleset forbids disabling the

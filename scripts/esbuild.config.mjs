@@ -1,34 +1,13 @@
-// Bundles src/main.ts into dist/main.js, the one script Obsidian loads, and
-// copies manifest.json and src/styles.css next to it, so dist/ holds exactly
-// the files of <vault>/.obsidian/plugins/seamsync/.
+// Builds the plugin into dist/ as plugin-build.mjs says.
 // `node scripts/esbuild.config.mjs production`, run from the repository
 // root as every path here is, builds once, minified; without an argument it
 // watches and rebuilds with inline source maps.
 import esbuild from "esbuild";
 import process from "node:process";
-import { copyFileSync, existsSync } from "node:fs";
-import { builtinModules } from "node:module";
+import { existsSync } from "node:fs";
+import { pluginBuildOptions } from "./plugin-build.mjs";
 
 const production = process.argv[2] === "production";
-
-const outdir = "dist";
-
-// The files Obsidian loads besides main.js, each from its source to the name
-// Obsidian looks for. They are copied after every successful build, so a
-// watch rebuild also refreshes them; an edit to one of them alone triggers no
-// rebuild.
-const pluginFiles = { "manifest.json": "manifest.json", "src/styles.css": "styles.css" };
-
-/** Copies pluginFiles into outdir once a build has written main.js. */
-const copyPluginFiles = {
-	name: "copy-plugin-files",
-	setup(build) {
-		build.onEnd((result) => {
-			if (result.errors.length > 0) return;
-			for (const [source, name] of Object.entries(pluginFiles)) copyFileSync(source, `${outdir}/${name}`);
-		});
-	},
-};
 
 // The Dropbox app key is never written in the repository. It comes from the
 // environment or from a git-ignored .env file (the environment wins), and
@@ -40,38 +19,7 @@ if (existsSync(".env")) process.loadEnvFile(".env");
 const dropboxAppKey = process.env.SEAMSYNC_DROPBOX_APP_KEY ?? "";
 if (dropboxAppKey === "") console.warn("SEAMSYNC_DROPBOX_APP_KEY is not set: this build cannot connect to Dropbox.");
 
-// Obsidian provides these at runtime; bundling them would ship a second copy.
-const external = [
-	"obsidian",
-	"electron",
-	"@codemirror/autocomplete",
-	"@codemirror/collab",
-	"@codemirror/commands",
-	"@codemirror/language",
-	"@codemirror/lint",
-	"@codemirror/search",
-	"@codemirror/state",
-	"@codemirror/view",
-	"@lezer/common",
-	"@lezer/highlight",
-	"@lezer/lr",
-	...builtinModules,
-];
-
-const context = await esbuild.context({
-	entryPoints: ["src/main.ts"],
-	bundle: true,
-	external,
-	format: "cjs",
-	target: "es2021",
-	logLevel: "info",
-	sourcemap: production ? false : "inline",
-	treeShaking: true,
-	outfile: `${outdir}/main.js`,
-	minify: production,
-	define: { SEAMSYNC_DROPBOX_APP_KEY: JSON.stringify(dropboxAppKey) },
-	plugins: [copyPluginFiles],
-});
+const context = await esbuild.context(pluginBuildOptions({ appKey: dropboxAppKey, production }));
 
 if (production) {
 	await context.rebuild();

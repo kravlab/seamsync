@@ -177,6 +177,7 @@ Dropbox: its connect window says so. The app must have App Folder access.
 | -------------------- | ---------------------------------------------------------------------------------- |
 | `pnpm build`         | Type-checks, then bundles the plugin into `dist/`, minified.                       |
 | `pnpm dev`           | Rebuilds `dist/` on every change, with inline source maps.                         |
+| `pnpm dev:fake`      | Rebuilds like `pnpm dev`, for a fake Dropbox server it starts (see Testing).       |
 | `pnpm vault:manual`  | Creates a test vault in `.e2e/manual-vault/`, its plugin folder linked to `dist/`. |
 | `pnpm typecheck`     | Type-checks.                                                                       |
 | `pnpm lint`          | Lints with `eslint-plugin-obsidianmd`; any warning fails.                          |
@@ -219,6 +220,54 @@ creates a draft release, which the maintainer publishes by hand.
   `pnpm test:e2e:pair` drive a real Obsidian on the desktop and on an
   Android emulator. They run on Linux only and need a setup done once:
   see [test/e2e/README.md](test/e2e/README.md).
+
+### Trying the plugin without Dropbox
+
+`pnpm dev:fake` starts a fake Dropbox server on this computer and a build
+of the plugin that talks to it, rebuilt on every change like `pnpm dev`.
+It needs no Dropbox account, no app key and no internet; the rest of the
+plugin is as in a normal build.
+
+1. Run `pnpm dev:fake` and leave it running. It prints the address of its
+   page and the folders with the files. **Ctrl+C** stops the server and
+   the build.
+2. In another terminal, create two test vaults with
+   `pnpm vault:manual .e2e/vault-a` and `pnpm vault:manual .e2e/vault-b`.
+3. Open both folders as vaults in Obsidian, each in its own window, and
+   trust their plugins.
+4. In each vault, open **Settings → Seamsync** and select **Connect**.
+   The login page offers two test accounts, `first` and `second`. Choose
+   the same one in both vaults, copy the code it shows into the **Code**
+   field, and choose the same folder.
+
+Both vaults' plugin folders are links to `dist/`. After a rebuild, turn
+Seamsync off and on in **Settings → Community plugins** in each vault.
+`dist/` keeps the build for the fake server until the next `pnpm build` or
+`pnpm dev`.
+
+`--port <port>` gives another port than `8793`, and `--host <address>`
+another IP address of this computer than `127.0.0.1` to listen on and
+build with. The server has no password and no encryption: with `--host`,
+anyone on the network can read and change its files. Use it for test
+files only.
+
+**The files** are in `.e2e/fake-dropbox/accounts/<account>/`, as ordinary
+files and folders. What you add, change or delete there counts as a change
+by another device, also while the server is stopped; a rename counts as a
+deletion and an addition. Logins, revisions and the change feed are in
+`.e2e/fake-dropbox/state.json`, so everything goes on after a restart. To
+start over, stop the server and delete `.e2e/fake-dropbox/`.
+
+**The failures page** is the address the command prints. It says what each
+failure does and turns it on and off while Obsidian runs: no network, lost
+response, slow response, refused write, rate limit, server error, expired
+access token, reset change cursor and revoked login. All start off.
+
+**On a phone** in the same network, build with the computer's address, for
+example `pnpm dev:fake --host 192.0.2.7`, and copy the three files of
+`dist/` into the vault's `.obsidian/plugins/seamsync/`. This has not been
+tried yet. The server uses plain HTTP: Obsidian 1.16.2 for Android allows
+it by its manifest; whether Obsidian on an iPhone does is not known.
 
 ### Manual testing on an iPhone
 

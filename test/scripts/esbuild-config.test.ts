@@ -1,16 +1,12 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { makeTempDir, type RunResult, type TempDir } from "./support";
+import { makeBuildDir } from "./build-support";
+import type { RunResult, TempDir } from "./support";
 
 vi.setConfig({ testTimeout: 30_000 });
 
-// The production build runs in a throwaway copy of what it reads, so a
-// developer's own .env stays out of it; node_modules is linked, not copied.
-const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
-const SOURCES = ["scripts/esbuild.config.mjs", "manifest.json", "tsconfig.json", "src"];
 // An invented app key, never a real one.
 const KEY = "dummy-app-key";
 
@@ -36,9 +32,7 @@ describe("scripts/esbuild.config.mjs production", () => {
 	let temp: TempDir;
 
 	beforeEach(() => {
-		temp = makeTempDir("obsync-build-");
-		for (const path of SOURCES) cpSync(join(repoRoot, path), join(temp.dir, path), { recursive: true });
-		symlinkSync(join(repoRoot, "node_modules"), join(temp.dir, "node_modules"));
+		temp = makeBuildDir(["scripts/esbuild.config.mjs"]);
 	});
 
 	afterEach(() => {
@@ -70,5 +64,20 @@ describe("scripts/esbuild.config.mjs production", () => {
 
 		expect(build(temp.dir).status).toBe(0);
 		expect(bundle(temp.dir)).toContain(KEY);
+	});
+
+	it("talks to Dropbox and never to the fake one of dev:fake, whatever the environment and .env name", () => {
+		writeFileSync(join(temp.dir, ".env"), "SEAMSYNC_DROPBOX_URL=http://127.0.0.1:8793\n");
+
+		const result = build(temp.dir, { SEAMSYNC_DROPBOX_APP_KEY: KEY, SEAMSYNC_DROPBOX_ADDRESS: "http://127.0.0.1:8793" });
+
+		expect(result.status, result.stderr).toBe(0);
+		const code = bundle(temp.dir);
+		expect(code).toContain("https://api.dropboxapi.com/2/");
+		expect(code).toContain("https://content.dropboxapi.com/2/");
+		expect(code).toContain("https://api.dropboxapi.com/oauth2/token");
+		expect(code).toContain("https://www.dropbox.com/oauth2/authorize");
+		expect(code).not.toContain("127.0.0.1");
+		expect(code).not.toContain("fake-dropbox-app-key");
 	});
 });

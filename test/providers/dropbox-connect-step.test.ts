@@ -6,7 +6,10 @@ import { ProviderError } from "../../src/engine/provider";
 import { bytes, text } from "../support/bytes";
 import { rejection } from "../support/assertions";
 import { expectFailure } from "../support/provider-failure";
-import { ACCESS_TOKEN_SECONDS, FakeDropbox, json, routeError, status, type FakeDropboxAccount } from "../fakes/fake-dropbox";
+import { FakeDropbox } from "../fakes/fake-dropbox";
+import type { FakeDropboxAccount } from "../fakes/fake-dropbox-account";
+import { json, routeError, status } from "../fakes/fake-dropbox-answers";
+import { ACCESS_TOKEN_SECONDS } from "../fakes/fake-dropbox-logins";
 import { ManualClock } from "../fakes/manual-clock";
 import { testDropboxOptions } from "../support/dropbox-remote";
 

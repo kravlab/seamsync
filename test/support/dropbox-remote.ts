@@ -4,7 +4,8 @@ import type { HttpClient, HttpRequest } from "../../src/providers/dropbox/http";
 import type { DropboxOptions, DropboxTransfers } from "../../src/providers/dropbox/options";
 import { createDropboxConnector } from "../../src/providers/dropbox/provider";
 import { DEFAULT_REQUEST_LIMIT, type RequestLimit } from "../../src/engine/request-limit";
-import { FakeDropbox, type FakeDropboxAccount } from "../fakes/fake-dropbox";
+import { FakeDropbox } from "../fakes/fake-dropbox";
+import type { FakeDropboxAccount } from "../fakes/fake-dropbox-account";
 import { ManualClock } from "../fakes/manual-clock";
 import { ManualScheduler } from "../fakes/manual-scheduler";
 

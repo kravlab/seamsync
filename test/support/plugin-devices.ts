@@ -21,7 +21,8 @@
 import { afterEach, expect, vi, type MockInstance } from "vitest";
 import type { HttpRequest } from "../../src/providers/dropbox/http";
 import { selectStrings } from "../../src/ui/i18n/strings";
-import { FakeDropbox, type FakeDropboxAccount } from "../fakes/fake-dropbox";
+import { FakeDropbox } from "../fakes/fake-dropbox";
+import type { FakeDropboxAccount } from "../fakes/fake-dropbox-account";
 import type * as ObsidianFake from "../fakes/obsidian";
 import type { FakeApp } from "../fakes/obsidian-app";
 import {

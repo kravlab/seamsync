@@ -4,7 +4,8 @@ import { BLOCK_SHA256 } from "../../src/engine/server-hash";
 import { bytes } from "../support/bytes";
 import { expectFailure } from "../support/provider-failure";
 import { openDropboxRemote, testDropboxOptions, type DropboxRemote } from "../support/dropbox-remote";
-import { FakeDropbox, json, routeError, status } from "../fakes/fake-dropbox";
+import { FakeDropbox } from "../fakes/fake-dropbox";
+import { json, routeError, status } from "../fakes/fake-dropbox-answers";
 import { ManualClock } from "../fakes/manual-clock";
 import { readText } from "../support/provider-read";
 

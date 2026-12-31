@@ -8,7 +8,8 @@
  */
 import { beforeAll, expect, vi } from "vitest";
 import { selectStrings } from "../../src/ui/i18n/strings";
-import type { FakeDropbox, FakeDropboxAccount } from "../fakes/fake-dropbox";
+import type { FakeDropbox } from "../fakes/fake-dropbox";
+import type { FakeDropboxAccount } from "../fakes/fake-dropbox-account";
 import type { Plugin as FakePlugin, MarkdownView } from "../fakes/obsidian";
 import { PLUGIN_LOAD_TIMEOUT_MS } from "./timeouts";
 
