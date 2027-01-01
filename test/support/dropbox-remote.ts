@@ -4,7 +4,8 @@ import type { HttpClient, HttpRequest } from "../../src/providers/dropbox/http";
 import type { DropboxOptions, DropboxTransfers } from "../../src/providers/dropbox/options";
 import { createDropboxConnector } from "../../src/providers/dropbox/provider";
 import { DEFAULT_REQUEST_LIMIT, type RequestLimit } from "../../src/engine/request-limit";
-import { FakeDropbox, type FakeDropboxAccount } from "../fakes/fake-dropbox";
+import { FakeDropbox } from "../fakes/fake-dropbox";
+import type { FakeDropboxAccount } from "../fakes/fake-dropbox-account";
 import { ManualClock } from "../fakes/manual-clock";
 import { ManualScheduler } from "../fakes/manual-scheduler";
 
@@ -105,9 +106,17 @@ export class WatchedScheduler extends ManualScheduler {
  * over `dropbox`; anything in `changes` replaces the default.
  */
 export function testDropboxOptions(dropbox: FakeDropbox, clock: ManualClock, changes: Partial<DropboxOptions> = {}): DropboxOptions {
+	return testDeviceOptions(dropbox.requestUrl, clock, changes);
+}
+
+/**
+ * As `testDropboxOptions`, for a device whose requests go through `http`,
+ * whatever answers them.
+ */
+export function testDeviceOptions(http: HttpClient, clock: ManualClock, changes: Partial<DropboxOptions> = {}): DropboxOptions {
 	return {
 		appKey: "test-app-key",
-		http: dropbox.requestUrl,
+		http,
 		clock,
 		transfers: testTransfers(),
 		scheduler: new ManualScheduler(clock),
@@ -129,7 +138,7 @@ export function testRequestLimit(bytes: number): RequestLimit {
  * setting's default if left out), and pauses recorded in `waits` instead
  * of waited.
  */
-function testTransfers(requestLimitBytes?: number, waits: number[] = []): DropboxTransfers {
+export function testTransfers(requestLimitBytes?: number, waits: number[] = []): DropboxTransfers {
 	const limit = requestLimitBytes === undefined ? DEFAULT_REQUEST_LIMIT : testRequestLimit(requestLimitBytes);
 	return {
 		requestLimit: () => limit,

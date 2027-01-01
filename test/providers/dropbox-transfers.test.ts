@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { HttpRequest } from "../../src/providers/dropbox/http";
 import { createDropboxConnector } from "../../src/providers/dropbox/provider";
-import { FakeDropbox, LOSE_RESPONSE, json, routeError, status } from "../fakes/fake-dropbox";
+import { FakeDropbox, LOSE_RESPONSE } from "../fakes/fake-dropbox";
+import { json, routeError, status } from "../fakes/fake-dropbox-answers";
 import { ManualClock } from "../fakes/manual-clock";
 import { bytes, patterned } from "../support/bytes";
 import { openDropboxRemote, testDropboxOptions, testRequestLimit, type DropboxRemote } from "../support/dropbox-remote";

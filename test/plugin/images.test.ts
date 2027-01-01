@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { isConflictCopy } from "../../src/engine/conflict-copy";
 import { fill } from "../../src/ui/i18n/fill";
 import { selectStrings } from "../../src/ui/i18n/strings";
-import type { FakeDropboxAccount } from "../fakes/fake-dropbox";
+import type { FakeDropboxAccount } from "../fakes/fake-dropbox-account";
 import { bytesOn, fileOn, remoteBytes, useDevices, type PluginDevice } from "../support/plugin-devices";
 import { PLUGIN_WAIT } from "../support/plugin-run";
 import { DEVICE_TEST_TIMEOUT_MS } from "../support/timeouts";

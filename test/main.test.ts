@@ -7,10 +7,13 @@ import SeamsyncPlugin from "../src/main";
 import type { HttpRequest } from "../src/providers/dropbox/http";
 import { selectStrings } from "../src/ui/i18n/strings";
 import { installNativeKeyboard, removeCapacitor } from "./fakes/fake-capacitor";
-import { FakeDropbox, json, type FakeDropboxAccount } from "./fakes/fake-dropbox";
+import { FakeDropbox } from "./fakes/fake-dropbox";
+import type { FakeDropboxAccount } from "./fakes/fake-dropbox-account";
+import { json } from "./fakes/fake-dropbox-answers";
 import { Modal, Notice, Platform, answerRequestsWith, playApiVersion, type Plugin as FakePlugin } from "./fakes/obsidian";
 import { FakeApp } from "./fakes/obsidian-app";
 import {
+	APP_KEY,
 	PLUGIN_WAIT,
 	RequestsUnderWay,
 	buttonIn,
@@ -22,9 +25,6 @@ import {
 } from "./support/plugin-run";
 
 const strings = selectStrings("en");
-
-/** The app key the test build carries (test/vitest.config.mjs). */
-const APP_KEY = "test-app-key";
 
 /** The plugins started by a test, unloaded after it. */
 const started: FakePlugin[] = [];

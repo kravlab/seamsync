@@ -6,7 +6,7 @@ import "fake-indexeddb/auto";
 import { describe, expect, it, vi } from "vitest";
 import { fill } from "../../src/ui/i18n/fill";
 import { selectStrings } from "../../src/ui/i18n/strings";
-import type { FakeDropboxAccount } from "../fakes/fake-dropbox";
+import type { FakeDropboxAccount } from "../fakes/fake-dropbox-account";
 import { filesOn, textOn, useDevices, type PluginDevice, type PluginDevices } from "../support/plugin-devices";
 import { PLUGIN_WAIT, type ConnectChoice } from "../support/plugin-run";
 import { DEVICE_TEST_TIMEOUT_MS } from "../support/timeouts";

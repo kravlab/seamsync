@@ -9,14 +9,12 @@
 import type { Clock } from "../../engine/ports";
 import { ProviderError } from "../../engine/provider";
 import { untilAbandoned } from "./abandoned";
+import { API_URL, CONTENT_URL, TOKEN_URL } from "./addresses";
 import { failureOf, isExpiredToken, isInvalidGrant, parseJson, routeErrorOf, type Tagged } from "./errors";
 import type { HttpClient, HttpRequest, HttpResponse } from "./http";
 import type { DropboxOptions } from "./options";
 import { withRequestTimeout } from "./request-timeout";
 
-const API_URL = "https://api.dropboxapi.com/2/";
-const CONTENT_URL = "https://content.dropboxapi.com/2/";
-const TOKEN_URL = "https://api.dropboxapi.com/oauth2/token";
 /**
  * How long before its expiry an access token is replaced, in ms: room for
  * the request in flight and for this device's clock running behind.

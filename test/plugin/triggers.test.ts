@@ -5,7 +5,7 @@
 // event reaches the laptop too, whose sync then finds nothing to do.
 import "fake-indexeddb/auto";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import type { FakeDropboxAccount } from "../fakes/fake-dropbox";
+import type { FakeDropboxAccount } from "../fakes/fake-dropbox-account";
 import { fileOn, remoteText, textOn, useDevices } from "../support/plugin-devices";
 import { PLUGIN_WAIT } from "../support/plugin-run";
 import { DEVICE_TEST_TIMEOUT_MS } from "../support/timeouts";

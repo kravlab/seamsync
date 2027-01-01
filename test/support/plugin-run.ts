@@ -8,12 +8,16 @@
  */
 import { beforeAll, expect, vi } from "vitest";
 import { selectStrings } from "../../src/ui/i18n/strings";
-import type { FakeDropbox, FakeDropboxAccount } from "../fakes/fake-dropbox";
+import type { FakeDropbox } from "../fakes/fake-dropbox";
+import type { FakeDropboxAccount } from "../fakes/fake-dropbox-account";
 import type { Plugin as FakePlugin, MarkdownView } from "../fakes/obsidian";
 import { PLUGIN_LOAD_TIMEOUT_MS } from "./timeouts";
 
 /** The plugin's texts as the tests' Obsidian, set to English, shows them. */
 const strings = selectStrings("en");
+
+/** The app key the test build carries (test/vitest.config.mjs), which the fake Dropbox expects. */
+export const APP_KEY = "test-app-key";
 
 /**
  * How long a test waits for the plugin to get somewhere: a whole sync over
